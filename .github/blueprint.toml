@@ -210,6 +210,15 @@ uebergabe = true
 projekt_kopie = false             # Kopien als claude/uebergabe.md und claude/projektstand.md im Claude-Projekt führen
 konzepte = true                   # docs/KONZEPT-VORLAGE.md (Verbindlichkeitsstufen BESCHLOSSEN/EMPFOHLEN/OFFEN/ZU PRÜFEN)
 regeln = ["Schutzbedarf «vertraulich»: nur erfundene Testdaten; keine echten Daten in Issues, Commits oder Bildschirmfotos", "Barrierefreiheit: Oberfläche nach WCAG 2.1 AA (eCH-0059) gestalten und prüfen", "Nichtziel: kein Anwendungscode der Module (Image und Compose-Baustein kommen aus den Modul-Repos)", "Nichtziel: keine Betriebswerkzeuge von MarKusSX-Operation beim Kunden (Komodo, Headscale, 1Password)", "Nichtziel: kein Ident und kein Edulog vor Ort", "Nichtziel: keine Variante ohne Docker, kein Kubernetes"] # eigene Leitplanken für AGENTS.md, z. B. ["Keine neue Pflicht-Abhängigkeit im Kern"]
+# Architektur-Repository (owner/name, #167): Will das Projekt vom Konzept abweichen, läuft das immer über dieses
+# Repository (Issue bzw. Entscheid dort). Mit Eintrag: Regel in AGENTS.md und Punkt in der PR-Vorlage. Leer = keine.
+architektur_repo = "MarkusKeller8200/EduKSX-Architektur"
+# Gemeinsame Skills (#167) aus einem anderen Repository, z. B. einer Registry: «owner/name» bzw. «owner/name@ref»
+# (Skills dort in .claude/skills/<name>/). Auswahl in skills_gemeinsam, leer = alle. apply.py und der Update-PR holen
+# den aktuellen Stand nach .claude/skills/; geändert werden sie nur in der Quelle. Der Skill «github-ablauf» mit den
+# Abläufen aus AGENTS.md kommt immer.
+skills_quelle = "MarkusKeller8200/EduKSX-Registry"
+skills_gemeinsam = []
 
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
