@@ -8,7 +8,7 @@ Alle EduKSX-Module auf einem eigenen Server, installiert mit einem Befehl. Docke
 ## 1. Was du brauchst
 
 - Einen Linux-Server oder eine virtuelle Maschine (Ubuntu LTS oder Debian, amd64) mit 2 Prozessorkernen, 4 GB
-  Arbeitsspeicher und 40 GB Speicher. Diese Werte sind geschätzt; gemessen wird im Probebetrieb.
+  Arbeitsspeicher und 50 GB Speicher. Diese Werte sind geschätzt; gemessen wird im Probebetrieb.
 - [Docker Engine mit Compose](https://docs.docker.com/engine/install/).
 - Eine Adresse, zum Beispiel `eduksx.schule.ch`. Jedes Modul erhält eine eigene Adresse darunter. Trage im DNS zwei Einträge
   auf den Server ein: `eduksx.schule.ch` und `*.eduksx.schule.ch`.

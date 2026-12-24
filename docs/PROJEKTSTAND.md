@@ -1,21 +1,29 @@
 # EduKSX-Suite – Projektstand
 
-> Stand 14.11.2026 (00:30): Projektstart mit dem GitHub-Blueprint; noch kein Code des Pakets. Als Nächstes der
-> Meilenstein «2026.11.0 – Probe» (#2–#8) nach Freigabe.
+> Stand 24.12.2026: Prototyp des Bundles mit Glossary und Registry (PR #18), noch kein Release. Als Nächstes: Fragen in
+> [FRAGEN.md](FRAGEN.md) beantworten, Test durch Projektverantwortliche:r.
 
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
 |---|---|---|---|
-| GitHub-Ablauf (Labels, Meilensteine, Workflows, Vorlagen) | fertig, Einstellungen teils von Hand offen | – | Blueprint 0.1.0 |
+| GitHub-Ablauf | Blueprint 0.16.0, Einstellungen teils von Hand offen | – | Blueprint |
+| Modulkatalog, Digests, Build (#2, #15) | Im Test | – | KONZEPT-SUITE §2, §4 |
+| Installer (#3) | Im Test | – | Selbst-Hosting §4.1 |
+| Updates mit Rücksprung (#4) | Im Test; zwischen zwei echten Versionen noch nicht möglich | – | Selbst-Hosting §4.2 |
+| Sicherung, Wiederherstellung, Löschregister (#5) | Im Test; Register nur täglich gesichert (#22) | – | Selbst-Hosting §4.3a |
+| Startseite und «System» (#16) | Im Test | – | KONZEPT-SUITE S2 |
+| Workflow `probe` (#7) | Im Test; Signatur erst auf `main` prüfbar | – | KONZEPT-SUITE §5 |
+| Anleitung (#8) | Im Test | – | – |
 
 ## Offen bzw. geplant
 
-- Meilenstein «2026.11.0 – Probe»: #2–#8 (alle `triage`)
+- `triage`: #6 VM-Vorlage, #10 Abgleich mit Architektur 0.4.0, #19 Codex, #20 PostgreSQL, #21 E-Mail bei Fehlern, #22 Löschregister
+  sofort sichern
 - Sammlungen Fehler / Verbesserungen / Funktionen: nur nach Freigabe
 
 ## Technik
 
-- POSIX-Shell, Docker Compose, Caddy, restic, cosign, Packer; Aufbau einer Installation nach
-  KONZEPT-SELBSTHOSTING §4.1 (`/opt/eduksx`).
-- Prüfen: `sh tests/pruefen.sh`
+- POSIX-Shell (dash und busybox), Python-Standardbibliothek für den Bau, Docker Compose, Caddy, restic, cosign.
+- Aufbau: `suite.toml` und `suite.lock.json` (was drin ist), `werkzeuge/` (Bau), `paket/` (was beim Kunden landet), `tests/`.
+- Prüfen: `sh tests/pruefen.sh`; ganz: `sudo sh tests/probe.sh betrieb`, `update`, `echt`
