@@ -21,7 +21,8 @@ variable "kennwort" {
 }
 
 locals {
-  version = trimspace(file("${path.root}/../VERSION"))
+  wurzel  = abspath("${path.root}/..")
+  version = trimspace(file("${local.wurzel}/VERSION"))
   ubuntu  = "https://cloud-images.ubuntu.com/releases/noble/release"
 }
 
@@ -38,7 +39,7 @@ source "qemu" "vorlage" {
   cpus             = 2
   memory           = 4096
   headless         = true
-  output_directory = "${path.root}/../dist/vm-bau"
+  output_directory = "${local.wurzel}/dist/vm-bau"
   vm_name          = "vorlage.qcow2"
 
   cd_label = "cidata"
@@ -71,8 +72,8 @@ build {
   }
   provisioner "file" {
     sources = [
-      "${path.root}/../dist/eduksx-suite-${local.version}.tar.gz",
-      "${path.root}/../oberflaeche/dist-vm",
+      "${local.wurzel}/dist/eduksx-suite-${local.version}.tar.gz",
+      "${local.wurzel}/oberflaeche/dist-vm",
       "${path.root}/einrichtung.py",
       "${path.root}/dateien",
     ]
