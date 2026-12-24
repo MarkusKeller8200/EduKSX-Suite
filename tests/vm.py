@@ -4,6 +4,7 @@ an der Konsole anmelden, neu starten. Braucht KVM, qemu und curl; die Module kom
 
     python3 tests/vm.py dist/vm/eduksx-suite-<Version>-vm.qcow2
 """
+import codecs
 import json
 import re
 import socket
@@ -37,8 +38,9 @@ class VM:
         threading.Thread(target=self.lesen, daemon=True).start()
 
     def lesen(self) -> None:
+        zeichen = codecs.getincrementaldecoder("utf-8")("replace")
         while daten := self.leitung.recv(4096):
-            self.text += re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", daten.decode(errors="replace"))
+            self.text += re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", zeichen.decode(daten))
 
     def warten(self, muster: str, sekunden: int, ab: int = 0) -> re.Match:
         ende = time.time() + sekunden
@@ -123,7 +125,7 @@ def main() -> None:
     vm.warten("FERTIG", 90, ab)
     ausgabe = vm.text[ab:]
     print(ausgabe, flush=True)
-    pruefe(int(re.search(r"\n\s*(\d+)G", ausgabe)[1]) >= 46, "Vergrösserte Platte genutzt")
+    pruefe(int(re.search(r"\s(\d+)G\s", ausgabe)[1]) >= 46, "Vergrösserte Platte genutzt")
     pruefe("packer" not in ausgabe, "Benutzer des Baus gelöscht")
     pruefe("disabled" in ausgabe, "SSH ist ausgeschaltet")
 
