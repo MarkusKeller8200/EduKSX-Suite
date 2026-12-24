@@ -381,7 +381,7 @@ wiederherstellen() { # stand
     # Seit der Sicherung gelöschte Personendaten erneut löschen
     { register_befehl einrichten && register_befehl anwenden; } || fehler "Löschregister nicht angewendet. Module bitte nicht freigeben, bis das geklärt ist."
     for m in $(module); do rm -rf "$EDUKSX_DIR/data/$m.alt"; done
-    ergebnis sicherung ok "Aus der Sicherung wiederhergestellt"
+    ergebnis wiederherstellung ok "Aus der Sicherung wiederhergestellt"
 }
 
 # --- Updates ---------------------------------------------------------------------------------------------------------
@@ -618,7 +618,7 @@ case "$BEFEHL" in
                 case "$zustand" in ok) zustand="läuft" ;; degraded) zustand="läuft eingeschränkt" ;; *) zustand="läuft nicht" ;; esac
                 printf '  %-18s %-16s %s\n' "$name" "${version:--}" "$zustand"
             done
-        for v in sicherung test update; do
+        for v in sicherung test wiederherstellung update; do
             [ -f "$STATUS/$v.json" ] || continue
             sed "s/^{\"am\":\"\([^\"]*\)\",\"ergebnis\":\"[^\"]*\",\"meldung\":\"\([^\"]*\)\".*/  $v$TAB\1$TAB\2/" "$STATUS/$v.json"
         done

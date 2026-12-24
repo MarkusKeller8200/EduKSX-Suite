@@ -141,9 +141,14 @@ if [ "$teil" = echt ]; then
         modul "$m" eduksx:loeschregister --pruefen
     done
     modul glossary glossary:admin admin@schule.example --name=Probe "--password=nur-fuer-die-probe-1234" --no-interaction
+    konten() { docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r 'echo (new PDO("sqlite:".getenv("DB_DATABASE")))->query("select count(*) from users")->fetchColumn();'; }
+    gleich 1 "$(konten)" "Administratorkonto angelegt"
     enthaelt "$(eduksx sichern)" "✓" "Sicherung"
+    docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r '(new PDO("sqlite:".getenv("DB_DATABASE")))->exec("delete from users");'
+    gleich 0 "$(konten)" "Konto nach der Sicherung verloren"
     enthaelt "$(eduksx sicherung-testen)" "✓" "Sicherung lässt sich zurückspielen"
     eduksx wiederherstellen --ja
+    gleich 1 "$(konten)" "Konto aus der Sicherung zurück"
     for m in glossary registry; do
         gleich 200 "$(seite "$m.suite.example" / -L -o /dev/null -w '%{http_code}')" "$m nach der Wiederherstellung"
     done
