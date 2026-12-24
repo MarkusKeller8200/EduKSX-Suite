@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 
 fehler=0
 ohne=""
-skripte="paket/eduksx lokal-testen.sh $(find lokal paket tests -name '*.sh' | sort)"
+skripte="paket/eduksx lokal-testen.sh vm/dateien/usr/local/sbin/eduksx-vorbereiten $(find lokal paket tests vm -name '*.sh' | sort)"
 for s in $skripte; do sh -n "$s" || fehler=1; done
 if command -v shellcheck > /dev/null; then
     # shellcheck disable=SC2086
-    shellcheck -s sh $skripte || fehler=1
+    shellcheck -s sh -x -P paket $skripte || fehler=1
 else
     ohne="$ohne shellcheck"
 fi
@@ -31,7 +31,9 @@ if docker compose version > /dev/null 2>&1; then
             EDUKSX_ADMIN_EMAIL=informatik@schule.example EDUKSX_SICHERUNG_ORDNER=/sicherung \
             docker compose --project-directory "$bau" --env-file "$paket/suite.env" --profile werkzeug \
             -f "$paket/compose.yaml" -f "$paket/compose.$eingang.yaml" \
-            $(for m in "$paket"/module/*.yaml; do printf ' -f %s' "$m"; done) config --quiet || fehler=1
+            $(for m in "$paket"/module/*.yaml; do printf ' -f %s' "$m"; done) \
+            $([ "$eingang" = direkt ] || for m in "$paket"/compose.postgres.yaml "$paket"/module/postgres/*.yaml; do printf ' -f %s' "$m"; done) \
+            config --quiet || fehler=1
     done
 else
     ohne="$ohne compose"

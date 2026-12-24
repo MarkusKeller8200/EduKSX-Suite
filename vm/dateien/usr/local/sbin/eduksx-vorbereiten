@@ -1,0 +1,10 @@
+#!/bin/sh
+# Bei jedem Start der VM: Ist die Platte in der Virtualisierung vergrössert worden, das Dateisystem nachziehen.
+# Schlüssel für SSH entstehen erst auf dieser VM, nie in der Vorlage.
+set -eu
+teil="$(findmnt -no SOURCE /)"
+nummer="$(cat "/sys/class/block/${teil##*/}/partition")"
+platte="/dev/$(lsblk -no PKNAME "$teil")"
+# growpart meldet «nichts zu tun» mit dem Rückgabewert 1
+if growpart "$platte" "$nummer"; then resize2fs "$teil"; fi
+ssh-keygen -A

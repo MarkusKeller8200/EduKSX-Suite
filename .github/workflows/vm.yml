@@ -1,0 +1,70 @@
+name: vm
+
+# VM-Vorlage bauen (vm/), starten und einrichten wie eine Schule. Eigener Workflow der Suite, nicht Teil des Blueprints.
+# release.yml hängt die Abbilder dieses Laufs ans Release ([release_dateien] in .github/blueprint.toml).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - vm/**
+      - paket/install.sh
+      - oberflaeche/**
+      - werkzeuge/abbild.py
+      - tests/vm.py
+      - .github/workflows/vm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PACKER_VERSION: 1.16.3
+  PACKER_SHA256: 9d625866a239583652e6ea210234abfd6416a27459cd482e5a03a845b9726d6c
+
+jobs:
+  vorlage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Oberfläche und Paket bauen
+        run: |
+          npm ci --prefix oberflaeche
+          npm run build --prefix oberflaeche
+          npm run build:vm --prefix oberflaeche
+          python3 werkzeuge/bauen.py
+      - name: Werkzeuge
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qemu-system-x86 qemu-utils xorriso
+          sudo chmod 666 /dev/kvm
+          curl -fsSLo packer.zip "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_amd64.zip"
+          echo "$PACKER_SHA256  packer.zip" | sha256sum --check
+          unzip -q packer.zip packer -d "$RUNNER_TEMP"
+      - name: Vorlage bauen
+        env:
+          PACKER_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/packer" init vm
+          "$RUNNER_TEMP/packer" build -var "kennwort=$(openssl rand -hex 16)" vm
+      - name: In die Formate der Virtualisierungen umwandeln
+        run: python3 werkzeuge/abbild.py
+      - name: Vorlage starten und einrichten
+        run: python3 tests/vm.py "$(ls dist/vm/*.qcow2)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eduksx-suite-vm
+          path: dist/vm/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ github.event_name == 'push' && 30 || 3 }}

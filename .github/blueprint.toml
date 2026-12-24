@@ -133,7 +133,7 @@ release_titel = "{kurz} {version}"
 # Workflows (Namen), die für den Release-Commit grün sein müssen, z. B. ["pruefungen"] oder ["pruefungen", "installer"].
 # Leer = Release ohne Prüfung – das ist nur mit Begründung in «ohne_pruefung» eine gewollte Ausnahme; sonst warnen
 # release.py und apply.py (start.py trägt «pruefungen» ein).
-release_nach = ["pruefungen", "probe"]        # «probe» baut, signiert und installiert das Paket (docs/KONZEPT-SUITE.md §5)
+release_nach = ["pruefungen", "probe", "vm"]  # «probe» und «vm» bauen und prüfen Paket und VM-Vorlage (docs/KONZEPT-SUITE.md §5)
 ohne_pruefung = ""                # Begründung für ein Release ohne Prüfung, z. B. "reines Doku-Repository"
 # Manifeste mit eigener «version», die bei Änderung erhöht werden muss (Globs), leer = keine Prüfung
 # z. B. ["plugins/*/plugin.json", "modules/*/module.json"]
@@ -165,7 +165,7 @@ release_workflow = "release.yml"
 # Dateien am Release, vor allem Installer von Desktop-Anwendungen. Ein Workflow aus versionierung.release_nach lädt
 # sie mit actions/upload-artifact hoch; release.yml holt die Artefakte dieses Commits und hängt sie ans Release.
 # Web-Anwendungen brauchen das meist nicht (leer lassen).
-artefakte = ["eduksx-suite-paket"]       # Namensmuster der Artefakte, z. B. ["installer-*", "app-*.zip"]
+artefakte = ["eduksx-suite-*"]           # Paket und VM-Vorlage
 pruefsummen = true                # SHA256SUMS.txt beilegen
 virustotal = false                # Dateien bei VirusTotal prüfen (Secret VIRUSTOTAL_API_KEY); Funde halten das Release an
 sbom = true                       # SBOM (SPDX) aus dem Abhängigkeitsgraphen als sbom.spdx.json; fehlt sie, kein Release (#143)
