@@ -128,9 +128,12 @@ for m in $(printf '%s' "$MODULE" | tr ',' ' '); do
     case " $VERFUEGBAR" in *" $m "*) ;; *) fehler "Modul «$m» gibt es nicht. Verfügbar: $VERFUEGBAR" ;; esac
 done
 TLS="$(frage EDUKSX_TLS 'Zertifikat: auto (aus dem Internet erreichbar), intern (nur Schulnetz), eigen (eigene Dateien), proxy (vorhandener Proxy)' \
-    auto 'auto|intern|eigen|proxy' 'auto, intern, eigen oder proxy')"
+    auto 'auto|intern|eigen|proxy|lokal' 'auto, intern, eigen oder proxy')"
 SICHERUNG="$(frage EDUKSX_SICHERUNG 'Ziel der Sicherung (Ordner, eingebundenes NAS oder s3:https://…)' "$ORDNER/sicherung" \
     '/[A-Za-z0-9._/-]+|s3:https://[^ ]+' 'ganzer Pfad ohne Leerzeichen oder s3:https://…')"
+
+UPDATES="$(antwort EDUKSX_UPDATES)"
+UPDATES="${UPDATES:-korrekturen}"
 
 if [ "$TLS" = eigen ]; then
     for d in EDUKSX_ZERTIFIKAT EDUKSX_ZERTIFIKAT_SCHLUESSEL; do
@@ -168,12 +171,13 @@ EDUKSX_SICHERUNG=$SICHERUNG
 EDUKSX_SICHERUNG_STUNDE=02
 EDUKSX_SICHERUNG_TAGE=30
 # Automatische Updates: korrekturen (nur innerhalb derselben Jahr-Monat-Version) oder aus
-EDUKSX_UPDATES=korrekturen
+EDUKSX_UPDATES=$UPDATES
 EDUKSX_ZEITFENSTER=03
 EDUKSX_QUELLE=$QUELLE
 TEXT
     # Seltene Einstellungen nur, wenn sie in der Antwortdatei stehen
     for n in EDUKSX_PROJEKT EDUKSX_HTTP_PORT EDUKSX_HTTPS_PORT EDUKSX_PROXY_LISTEN EDUKSX_RESTIC_NETZ EDUKSX_SIGNATUR \
+        EDUKSX_DATENSCHUTZ_URL EDUKSX_RECHTLICHES_URL \
         EDUKSX_WARTEZEIT EDUKSX_OHNE_PULL HTTPS_PROXY; do
         w="$(antwort "$n")"
         [ -z "$w" ] || printf '%s=%s\n' "$n" "$w"

@@ -1,7 +1,9 @@
 # EduKSX-Registry in der Suite: Web, Warteschlange und geplante Aufgaben aus demselben Image (Plattform §6)
 # Werte wie docker/schule.env.example der Registry: keine Anbindung nach aussen, bis die Schule sie einrichtet
 x-umgebung: &umgebung
-    APP_URL: https://registry.${EDUKSX_DOMAIN}
+    APP_URL: ${EDUKSX_APP_SCHEMA:?}registry.${EDUKSX_DOMAIN}${EDUKSX_APP_PORT:-}
+    # Ohne HTTPS (nur Testanwendung auf dem eigenen Rechner) nähme der Browser das Cookie sonst nicht an
+    SESSION_SECURE_COOKIE: ${EDUKSX_COOKIE_SICHER:?}
     APP_STUFE: stabil
     APP_KEY_FILE: /run/secrets/eduksx/app_key
     REGISTRY_SPECIAL_NEEDS_KEY_FILE: /run/secrets/eduksx/special_needs_key

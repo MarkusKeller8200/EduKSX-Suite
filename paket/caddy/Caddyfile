@@ -13,6 +13,9 @@ import /etc/caddy/global-{$EDUKSX_TLS}.caddy
 (tls_proxy) {
 	vars tls proxy
 }
+(tls_lokal) {
+	vars tls lokal
+}
 
 # Ein Modul: Startet es gerade oder läuft ein Update, erscheint die Wartungsseite statt einer Fehlermeldung
 (modul) {
@@ -53,7 +56,7 @@ import /etc/caddy/global-{$EDUKSX_TLS}.caddy
 	encode
 	root * /srv/startseite
 	header {
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"

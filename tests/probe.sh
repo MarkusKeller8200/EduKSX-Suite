@@ -117,7 +117,11 @@ echo "Dauer: $(($(date +%s) - start)) s"
 gleich 600 "$(stat -c %a "$ordner/.env")" ".env nur für root lesbar"
 
 schritt "Adressen"
-enthaelt "$(seite suite.example /)" "<h1>Anwendungen</h1>" "Startseite über HTTPS"
+startseite="$(seite suite.example /)"
+enthaelt "$startseite" "<title>EduKSX</title>" "Startseite über HTTPS"
+for datei in $(printf '%s' "$startseite" | grep -o '/[a-z]*/*[^"]*\.\(js\|css\|svg\)' | sort -u); do
+    gleich 200 "$(seite suite.example "$datei" -o /dev/null -w '%{http_code}')" "Startseite: $datei"
+done
 enthaelt "$(seite suite.example /module.json)" '"schluessel":"glossary"' "Liste der Module"
 gleich 200 "$(seite suite.example /zustand/glossary -o /dev/null -w '%{http_code}')" "Zustand Glossary"
 gleich 401 "$(seite suite.example /system/ -o /dev/null -w '%{http_code}')" "Seite «System» nur mit Passwort"
@@ -140,7 +144,14 @@ if [ "$teil" = echt ]; then
         echo "  /health: $(docker exec "$EDUKSX_PROJEKT-$m-1" php -r 'echo @file_get_contents("http://127.0.0.1/health", false, stream_context_create(["http" => ["ignore_errors" => true]]));' | cut -c 1-1500)"
         modul "$m" eduksx:loeschregister --pruefen
     done
-    modul glossary glossary:admin admin@schule.example --name=Probe "--password=nur-fuer-die-probe-1234" --no-interaction
+    for m in glossary registry; do
+        # Von eduksx/core kommen Zustand (/health) und Löschregister, auf die sich die Suite stützt
+        docker exec "$EDUKSX_PROJEKT-$m-1" php -r '$p = array_column(json_decode(file_get_contents("vendor/composer/installed.json"), true)["packages"], "version", "name"); isset($p["eduksx/core"]) || exit(1); echo "✓ eduksx/core ", $p["eduksx/core"], "\n";'
+        enthaelt "$(eduksx admin "$m" admin@schule.example)" "einmalpasswort-$m.txt" "$m: Konto angelegt"
+        gleich 600 "$(stat -c %a "$ordner/einmalpasswort-$m.txt")" "$m: Einmalpasswort nur für root lesbar"
+        grep -Eq '^Einmalpasswort  .{12,}$' "$ordner/einmalpasswort-$m.txt" || { echo "✗ $m: Einmalpasswort fehlt in der Datei"; exit 1; }
+        scheitert "$m: vorhandene Datei bleibt" eduksx admin "$m" admin@schule.example
+    done
     konten() { docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r 'echo (new PDO("sqlite:".getenv("DB_DATABASE")))->query("select count(*) from users")->fetchColumn();'; }
     gleich 1 "$(konten)" "Administratorkonto angelegt"
     enthaelt "$(eduksx sichern)" "✓" "Sicherung"

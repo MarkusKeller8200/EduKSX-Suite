@@ -22,8 +22,19 @@ Erzeugt aus `docs/third-party.json` mit `python3 .github/blueprint/third_party.p
 | [restic](https://github.com/restic/restic)                 | Verschlüsselte Sicherung (Image)                                           | BSD-2-Clause | ❔ offen   |
 | [Docker CLI und Compose](https://github.com/docker/cli)    | Container «dienst»: Sicherung und Updates (Image)                          | Apache-2.0   | ❔ offen   |
 | [cosign](https://github.com/sigstore/cosign)               | Signatur von Paket und Modul-Images prüfen (Image)                         | Apache-2.0   | ❔ offen   |
-| [EduKSX-UI](https://github.com/MarkusKeller8200/EduKSX-UI) | Farben und Logos der Startseite (kopiert)                                  | MIT          | ❔ offen   |
+| [EduKSX-UI](https://github.com/MarkusKeller8200/EduKSX-UI) | Bausteine, Farben und Logos von Startseite und «System»                    | MIT          | ❔ offen   |
+| [React](https://github.com/facebook/react)                 | Startseite und «System»                                                    | MIT          | ❔ offen   |
+| [Lucide](https://github.com/lucide-icons/lucide)           | Symbole (über EduKSX-UI)                                                   | ISC          | ❔ offen   |
+| [Inter (Fontsource)](https://github.com/rsms/inter)        | Schrift, mit der Suite ausgeliefert                                        | OFL-1.1      | ❔ offen   |
 
-**Noch zu klären (Vermarkten):** Caddy, restic, Docker CLI und Compose, cosign, EduKSX-UI
+### Bau, Tests und Entwicklung (nicht ausgeliefert)
+
+| Komponente                                                  | Verwendung                | Lizenz     | Vermarkten |
+| ----------------------------------------------------------- | ------------------------- | ---------- | ---------- |
+| [Vite](https://github.com/vitejs/vite)                      | Bau der Startseite        | MIT        | ❔ offen   |
+| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) | Bau der Startseite        | MIT        | ❔ offen   |
+| [TypeScript](https://github.com/microsoft/TypeScript)       | Typprüfung der Startseite | Apache-2.0 | ❔ offen   |
+
+**Noch zu klären (Vermarkten):** Caddy, restic, Docker CLI und Compose, cosign, EduKSX-UI, React, Lucide, Inter (Fontsource), Vite, Tailwind CSS, TypeScript
 
 <!-- /third-party:liste -->

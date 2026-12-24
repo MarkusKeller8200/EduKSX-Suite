@@ -5,6 +5,7 @@
 752fd23f70f2a69d312d18cd2efdd159855e312dcd8c96cf8eaf5b9406ec63f7  ok  .claude/skills/github-ablauf/SKILL.md
 ec47b963fdcb1a018f3d174c2e468e559bc3396b9d3c6a7f5e56c9006087fbb2  ok  .github/blueprint/MILESTONE-ADMIN.md
 cce0457eb31a0a8eed59f65dc9161369e40522ac6d5ed47a367729dd8c10b7c5  ok  .github/blueprint/aktualisieren.py
+dda721410107ec0319227383c16d5a0b8c8b87ca78411a532b1200fe67c7be8a  ok  .github/blueprint/audit.py
 b1b49110a9f1d8d1d2dcc5feba35beb6c38a3c12e02117a813f40544bf2ecb63  ok  .github/blueprint/ci_plan.py
 13139377ea8f5fb3705bb8cf6c42902d493d93c2115bde7361cac781226356fc  ok  .github/blueprint/cleanup.py
 33e95054bd5f2626304b5f1a57e04e9eaf3060cc1e7324148a280a67598a50ad  ok  .github/blueprint/codeql_issues.py
@@ -15,6 +16,7 @@ d2ae79a7178509f21979c08f2afa4850c87975e5d5a82d6b0cdefd7d93611c8f  ok  .github/bl
 85cf69e2091240785700afef7a50fbf007c1b43cb3dfac147da6c0c67d5d502c  ok  .github/blueprint/konformitaet.py
 7936ca3bb662a7efec3fc9076f8241e965e27196ea9b0b8fb9a695178ded028d  ok  .github/blueprint/milestone_admin.py
 88f80b5617c52ebaf253daadac8493ae4a2c444afae7fc1a36c82819a8ffe6d6  ok  .github/blueprint/release.py
+b7fac768a6a9b3e9dfc659603308279ee0f140b99f05224d48b27e006e30f4a9  ok  .github/blueprint/release_checks.py
 f865c11811626db28c642cbb7e873abbb21f862094f3a310f506a169bd89e501  ok  .github/blueprint/test_annotations.py
 4bb6ad0e3c56d2bd9f113a7233bd766e33da173c7486c7cc0bb4189a55be4a4f  ok  .github/blueprint/third_party.py
 b9afd62c181bf00673ad69ee969da646269b058a306cd8dcde33df1c79f35451  ok  .github/blueprint/von_hand.py

@@ -30,6 +30,11 @@ jobs:
           persist-credentials: false
       - name: Signaturen der Module prüfen
         run: python3 werkzeuge/sperren.py --signaturen
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Oberfläche bauen
+        run: npm ci --prefix oberflaeche && npm run build --prefix oberflaeche
       - name: Paket bauen
         run: python3 werkzeuge/bauen.py
       - name: Paket signieren
@@ -58,7 +63,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --prefix oberflaeche && npm run build --prefix oberflaeche
       - run: sudo sh tests/probe.sh ${{ matrix.teil }}
+
+  lokal:
+    name: Testanwendung auf dem eigenen Rechner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh tests/lokal.sh
 
   echt:
     needs: paket

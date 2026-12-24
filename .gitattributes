@@ -1,0 +1,4 @@
+# Läuft in Linux-Containern: auch unter Windows mit LF auschecken
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary

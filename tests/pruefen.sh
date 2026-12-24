@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 fehler=0
 ohne=""
-skripte="paket/eduksx $(find paket tests -name '*.sh' | sort)"
+skripte="paket/eduksx lokal-testen.sh $(find lokal paket tests -name '*.sh' | sort)"
 for s in $skripte; do sh -n "$s" || fehler=1; done
 if command -v shellcheck > /dev/null; then
     # shellcheck disable=SC2086
@@ -27,6 +27,7 @@ if docker compose version > /dev/null 2>&1; then
     for eingang in direkt proxy; do
         # shellcheck disable=SC2046  # Liste von Optionen
         env EDUKSX_DIR=/opt/eduksx EDUKSX_PAKET="$paket" EDUKSX_DOMAIN=suite.example EDUKSX_SCHEMA=https:// EDUKSX_TLS=auto \
+            EDUKSX_APP_SCHEMA=https:// EDUKSX_COOKIE_SICHER=true \
             EDUKSX_ADMIN_EMAIL=informatik@schule.example EDUKSX_SICHERUNG_ORDNER=/sicherung \
             docker compose --project-directory "$bau" --env-file "$paket/suite.env" --profile werkzeug \
             -f "$paket/compose.yaml" -f "$paket/compose.$eingang.yaml" \

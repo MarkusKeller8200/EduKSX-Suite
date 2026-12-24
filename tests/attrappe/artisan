@@ -31,6 +31,12 @@ switch ($argv[1].' '.($argv[2] ?? '')) {
     case 'probe:personen ':
         echo implode(',', $db->query('select name from personen order by id')->fetchAll(PDO::FETCH_COLUMN)), "\n";
         break;
+    case 'glossary:admin '.($argv[2] ?? ''):
+        echo "Admin {$argv[2]} angelegt.\n";
+        break;
+    case 'registry:konto-anlegen '.($argv[2] ?? ''):
+        echo "Einmaliges Passwort (wird nur jetzt angezeigt): attrappe-1234\n";
+        break;
     case 'queue:work --tries=3':
     case 'schedule:work ':
         while (true) {

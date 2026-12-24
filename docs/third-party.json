@@ -55,9 +55,57 @@
       "id": "eduksx-ui",
       "group": "laufzeit",
       "name": "EduKSX-UI",
-      "use": "Farben und Logos der Startseite (kopiert)",
+      "use": "Bausteine, Farben und Logos von Startseite und «System»",
       "license": "MIT",
       "url": "https://github.com/MarkusKeller8200/EduKSX-UI"
+    },
+    {
+      "id": "react",
+      "group": "laufzeit",
+      "name": "React",
+      "use": "Startseite und «System»",
+      "license": "MIT",
+      "url": "https://github.com/facebook/react"
+    },
+    {
+      "id": "lucide",
+      "group": "laufzeit",
+      "name": "Lucide",
+      "use": "Symbole (über EduKSX-UI)",
+      "license": "ISC",
+      "url": "https://github.com/lucide-icons/lucide"
+    },
+    {
+      "id": "inter",
+      "group": "laufzeit",
+      "name": "Inter (Fontsource)",
+      "use": "Schrift, mit der Suite ausgeliefert",
+      "license": "OFL-1.1",
+      "url": "https://github.com/rsms/inter"
+    },
+    {
+      "id": "vite",
+      "group": "entwicklung",
+      "name": "Vite",
+      "use": "Bau der Startseite",
+      "license": "MIT",
+      "url": "https://github.com/vitejs/vite"
+    },
+    {
+      "id": "tailwindcss",
+      "group": "entwicklung",
+      "name": "Tailwind CSS",
+      "use": "Bau der Startseite",
+      "license": "MIT",
+      "url": "https://github.com/tailwindlabs/tailwindcss"
+    },
+    {
+      "id": "typescript",
+      "group": "entwicklung",
+      "name": "TypeScript",
+      "use": "Typprüfung der Startseite",
+      "license": "Apache-2.0",
+      "url": "https://github.com/microsoft/TypeScript"
     }
   ]
 }

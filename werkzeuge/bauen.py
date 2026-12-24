@@ -7,7 +7,7 @@
     python3 werkzeuge/bauen.py --ersatz modul=image   anderes Image für ein Modul (nur für Proben)
 
 Gleicher Stand ergibt eine gleiche Datei (feste Zeitstempel und Rechte), ausser mit --mit-images.
-Nur Python-Standardbibliothek; --mit-images braucht Docker.
+Nur Python-Standardbibliothek; die Startseite muss vorher gebaut sein (oberflaeche/), --mit-images braucht Docker.
 """
 from __future__ import annotations
 
@@ -28,13 +28,31 @@ import katalog
 ORDNER = "eduksx-suite"
 VERSION = re.compile(r"\d{4}\.\d{1,2}\.\d+(-[a-z]+\.\d+)?")
 # Nur diese Arten von Dateien gehören ins Paket; alles andere liegt versehentlich im Ordner
-ENDUNGEN = {"", ".caddy", ".css", ".html", ".js", ".php", ".sh", ".svg", ".yaml"}
+ENDUNGEN = {"", ".caddy", ".html", ".php", ".sh", ".yaml"}
 AUSFUEHRBAR = {"install.sh", "eduksx"}
+
+
+def stufe(version: str) -> str:
+    """Stempel in der Oberfläche (EduKSX-UI GUIDELINE §4.1): erst eine Version mit Abschnitt im CHANGELOG ist stabil."""
+    vorab = re.search(r"-([a-z]+)\.", version)
+    if vorab:
+        return vorab[1]
+    return "stabil" if f"## [{version}]" in (katalog.WURZEL / "CHANGELOG.md").read_text(encoding="utf-8") else "dev"
+
+
+def oberflaeche() -> Path:
+    """Gebaute Startseite; fehlt sie oder ist sie älter als ihr Quelltext, wird nicht gebaut."""
+    ordner = katalog.WURZEL / "oberflaeche"
+    fertig = ordner / "dist/index.html"
+    quellen = [*(ordner / "src").rglob("*"), *ordner.glob("*.*"), ordner / "system/index.html"]
+    if not fertig.is_file() or fertig.stat().st_mtime < max(q.stat().st_mtime for q in quellen):
+        raise katalog.KatalogFehler("Oberfläche fehlt oder ist veraltet: npm --prefix oberflaeche ci && npm --prefix oberflaeche run build")
+    return ordner / "dist"
 
 
 def suite_env(version: str, referenzen: dict[str, str]) -> str:
     zeilen = [f"# Erzeugt von werkzeuge/bauen.py – nicht ändern. Alle Images der EduKSX-Suite {version}.",
-              f"SUITE_VERSION={version}"]
+              f"SUITE_STUFE={stufe(version)}"]
     zeilen += [f"{s.upper()}_IMAGE={r}" for s, r in referenzen.items()]
     return "\n".join(zeilen) + "\n"
 
@@ -56,17 +74,16 @@ def zusammenstellen(ziel: Path, version: str, k: dict, referenzen: dict[str, str
     if fremd:
         raise katalog.KatalogFehler(f"Gehört nicht ins Paket: {', '.join(fremd)}")
     shutil.copytree(katalog.WURZEL / "paket", ziel)
+    shutil.copytree(oberflaeche(), ziel / "startseite", dirs_exist_ok=True)
     for datei in ("LICENSE", "docs/SELBST-HOSTEN.md"):
         shutil.copy(katalog.WURZEL / datei, ziel / Path(datei).name)
     (ziel / "VERSION").write_text(version + "\n", encoding="utf-8")
     (ziel / "suite.env").write_text(suite_env(version, referenzen), encoding="utf-8")
     (ziel / "module.liste").write_text(module_liste(k), encoding="utf-8")
     installer(ziel / "install.sh", version, referenzen["cosign"])
-    fehlend = [m["schluessel"] for m in k["modul"] if not (ziel / "module" / f"{m['schluessel']}.yaml").is_file()
-               or not all((ziel / "startseite/icons" / f"eduksx-{m['schluessel']}-tile-{t}.svg").is_file()
-                          for t in ("light", "dark"))]
+    fehlend = [m["schluessel"] for m in k["modul"] if not (ziel / "module" / f"{m['schluessel']}.yaml").is_file()]
     if fehlend:
-        raise katalog.KatalogFehler(f"Compose-Baustein oder Icon fehlt: {', '.join(fehlend)}")
+        raise katalog.KatalogFehler(f"Compose-Baustein fehlt: {', '.join(fehlend)}")
 
 
 def packen(quelle: Path, ziel: Path) -> None:

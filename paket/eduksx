@@ -41,7 +41,17 @@ laden() { # [version] – Umgebung für eine Version, Vorgabe: die laufende
     export EDUKSX_PAKET="$EDUKSX_DIR/versionen/$EDUKSX_VERSION"
     [ -f "$EDUKSX_PAKET/suite.env" ] || fehler "Version $EDUKSX_VERSION fehlt in $EDUKSX_DIR/versionen."
     einlesen "$EDUKSX_PAKET/suite.env"
-    if [ "$EDUKSX_TLS" = proxy ]; then EDUKSX_SCHEMA="http://"; else EDUKSX_SCHEMA="https://"; fi
+    # Schema, unter dem Caddy lauscht, und Adresse, unter der die Leute die Module aufrufen
+    case "$EDUKSX_TLS" in proxy|lokal) EDUKSX_SCHEMA="http://" ;; *) EDUKSX_SCHEMA="https://" ;; esac
+    EDUKSX_APP_SCHEMA="https://"
+    EDUKSX_APP_PORT=""
+    EDUKSX_COOKIE_SICHER=true
+    if [ "$EDUKSX_TLS" = lokal ]; then # nur Testanwendung auf dem eigenen Rechner, ohne HTTPS
+        EDUKSX_APP_SCHEMA="http://"
+        EDUKSX_APP_PORT=":${EDUKSX_PROXY_LISTEN##*:}"
+        EDUKSX_COOKIE_SICHER=false
+    fi
+    export EDUKSX_APP_SCHEMA EDUKSX_APP_PORT EDUKSX_COOKIE_SICHER
     # Ziel der Sicherung: Ordner (auch ein eingebundenes NAS) oder eine Adresse von restic, z. B. s3:https://…
     case "$EDUKSX_SICHERUNG" in
         /*) EDUKSX_SICHERUNG_ORDNER="$EDUKSX_SICHERUNG"; ZIEL=/sicherung ;;
@@ -62,7 +72,7 @@ modul_an() { case " $(module) " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 modul_dienste() { module | sed 's/[^ ][^ ]*/& &-worker &-scheduler/g'; }
 
 dc() { # docker compose mit den Bausteinen der eingeschalteten Module
-    if [ "$EDUKSX_TLS" = proxy ]; then eingang=proxy; else eingang=direkt; fi
+    if [ "$EDUKSX_SCHEMA" = "http://" ]; then eingang=proxy; else eingang=direkt; fi
     bausteine="-f $EDUKSX_PAKET/compose.yaml -f $EDUKSX_PAKET/compose.$eingang.yaml"
     # Eigener Name: Schleifen über $m rufen dc auf, und POSIX-Shell kennt keine lokalen Variablen
     for baustein in $(module); do bausteine="$bausteine -f $EDUKSX_PAKET/module/$baustein.yaml"; done
@@ -150,7 +160,8 @@ adressen_schreiben() { # Eingang und Startseite nach den eingeschalteten Modulen
     done
     mv "$EDUKSX_DIR/caddy/module.caddy.neu" "$EDUKSX_DIR/caddy/module.caddy"
     mv "$EDUKSX_DIR/caddy/zustand.caddy.neu" "$EDUKSX_DIR/caddy/zustand.caddy"
-    printf '{"module":[%s]}\n' "$liste" > "$STATUS/module.json"
+    printf '{"version":"%s","stufe":"%s","datenschutz":"%s","rechtliches":"%s","module":[%s]}\n' "$EDUKSX_VERSION" "$SUITE_STUFE" \
+        "${EDUKSX_DATENSCHUTZ_URL:-}" "${EDUKSX_RECHTLICHES_URL:-}" "$liste" > "$STATUS/module.json"
 }
 
 system_passwort() { # Zugang zur Seite «System»; das Passwort steht nur auf dem Wiederherstellungsblatt
@@ -523,6 +534,38 @@ takt() {
 
 # --- Befehle ---------------------------------------------------------------------------------------------------------
 
+konto_anlegen() { # modul e-mail – das Einmalpasswort steht nur in der Datei, nie auf dem Bildschirm oder im Protokoll
+    datei="$EDUKSX_DIR/einmalpasswort-$1.txt"
+    [ ! -e "$datei" ] || fehler "$datei gibt es schon. Nach der ersten Anmeldung löschen, danach nochmals versuchen."
+    case "$1" in
+        glossary)
+            passwort="$(zufall | tr -d '/+=' | cut -c 1-24)"
+            # Über die Standardeingabe: Der Aufruf von Docker steht länger in der Prozessliste als der Befehl im Container
+            # shellcheck disable=SC2016  # Shell-Variablen im Container
+            printf '%s\n' "$passwort" | dc exec -T -u www-data glossary sh -c \
+                'read -r p; php artisan glossary:admin "$1" --name=Administration --password="$p" --no-interaction --no-ansi' sh "$2" > "$EDUKSX_DIR/.konto" 2>&1 \
+                || { cat "$EDUKSX_DIR/.konto" >&2; rm -f "$EDUKSX_DIR/.konto"; fehler "Konto nicht angelegt."; }
+            ;;
+        registry)
+            dc exec -T -u www-data registry php artisan registry:konto-anlegen "$2" --rolle=admin --no-ansi > "$EDUKSX_DIR/.konto" 2>&1 < /dev/null \
+                || { cat "$EDUKSX_DIR/.konto" >&2; rm -f "$EDUKSX_DIR/.konto"; fehler "Konto nicht angelegt."; }
+            passwort="$(sed -n 's/^Einmaliges Passwort[^:]*: //p' "$EDUKSX_DIR/.konto")"
+            ;;
+        *) fehler "Für $1 ist kein Befehl hinterlegt." ;;
+    esac
+    rm -f "$EDUKSX_DIR/.konto"
+    [ -n "$passwort" ] || fehler "Konto angelegt, aber kein Einmalpasswort erhalten."
+    cat > "$datei" <<TEXT
+$(modul_feld "$1" 2)
+Adresse         $EDUKSX_APP_SCHEMA$1.$EDUKSX_DOMAIN$EDUKSX_APP_PORT
+E-Mail          $2
+Einmalpasswort  $passwort
+
+Anmelden, das Passwort sofort ändern und diese Datei löschen.
+TEXT
+    sagen "✓ Konto für $2 angelegt. Einmalpasswort: $datei"
+}
+
 blatt() {
     cat <<TEXT
 WIEDERHERSTELLUNGSBLATT EduKSX-Suite                                $(date +%d.%m.%Y)
@@ -547,7 +590,7 @@ eduksx – EduKSX-Suite verwalten
 
   eduksx status                    Module, Versionen, Sicherung und Update anzeigen
   eduksx start | stop              alle Module starten (auch nach geänderten Einstellungen) oder anhalten
-  eduksx admin <modul>             erstes Administratorkonto eines Moduls anlegen
+  eduksx admin <modul> [e-mail]    erstes Administratorkonto anlegen, Einmalpasswort in eine Datei schreiben
   eduksx modul ein|aus <modul>     Modul dazuschalten oder ausschalten (Daten bleiben erhalten)
   eduksx sichern                   jetzt sichern
   eduksx sicherungen               vorhandene Sicherungen anzeigen
@@ -612,7 +655,7 @@ case "$BEFEHL" in
     stop) alleine; dc stop ;;
     status)
         stand_schreiben
-        sagen "EduKSX-Suite $EDUKSX_VERSION · https://$EDUKSX_DOMAIN"
+        sagen "EduKSX-Suite $EDUKSX_VERSION · $EDUKSX_APP_SCHEMA$EDUKSX_DOMAIN$EDUKSX_APP_PORT"
         tr '{' '\n' < "$STATUS/stand.json" | sed -n 's/^"schluessel":"[^"]*","name":"\([^"]*\)","version":"\([^"]*\)","zustand":"\([^"]*\)".*/\1|\2|\3/p' \
             | while IFS='|' read -r name version zustand; do
                 case "$zustand" in ok) zustand="läuft" ;; degraded) zustand="läuft eingeschränkt" ;; *) zustand="läuft nicht" ;; esac
@@ -625,11 +668,7 @@ case "$BEFEHL" in
         ;;
     admin)
         modul_an "$A1" || fehler "Welches Modul? Eingeschaltet: $(module)"
-        case "$A1" in
-            glossary) dc exec -u www-data glossary php artisan glossary:admin ;;
-            registry) dc exec -u www-data registry php artisan registry:konto-anlegen "${A2:-$EDUKSX_ADMIN_EMAIL}" --rolle=admin ;;
-            *) fehler "Für $A1 ist kein Befehl hinterlegt." ;;
-        esac
+        konto_anlegen "$A1" "${A2:-$EDUKSX_ADMIN_EMAIL}"
         ;;
     modul)
         alleine

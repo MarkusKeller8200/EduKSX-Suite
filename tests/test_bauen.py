@@ -56,13 +56,21 @@ class Paket(unittest.TestCase):
         self.assertIn('VERSION="2026.11.0"', text)
         self.assertRegex(text, r'COSIGN="\S+@sha256:[0-9a-f]{64}"')
 
+    def test_stempel_bis_zur_freigegebenen_version(self):
+        with mock.patch.object(Path, "read_text", return_value="## [Unveröffentlicht]\n\n## [2026.11.0] – 2026-12-31"):
+            self.assertEqual([bauen.stufe(v) for v in ("2026.11.0", "2026.11.1", "2026.11.0-beta.1")], ["stabil", "dev", "beta"])
+
+    def test_ohne_gebaute_oberflaeche(self):
+        with self.assertRaisesRegex(katalog.KatalogFehler, "Oberfläche"):
+            self._mit_kopie(lambda r: shutil.rmtree(r / "oberflaeche/dist"))
+
     def test_ungueltige_version(self):
         with self.assertRaises(katalog.KatalogFehler):
             bauen.bauen("1.0", self.tmp)
 
     def _mit_kopie(self, aendern):
         kopie = self.tmp / "repo"
-        shutil.copytree(WURZEL, kopie, ignore=shutil.ignore_patterns(".git", "dist"))
+        shutil.copytree(WURZEL, kopie, ignore=shutil.ignore_patterns(".git", "node_modules"))
         aendern(kopie)
         with mock.patch.object(katalog, "WURZEL", kopie):
             bauen.bauen("2026.11.0", self.tmp / "dist")
