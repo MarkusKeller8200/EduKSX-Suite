@@ -13,6 +13,8 @@ cd "$(dirname "$0")/.."
 
 teil="${1:?Teil angeben: betrieb, update oder echt}"
 case "$teil" in betrieb) port=8443 ;; update) port=8444 ;; echt) port=8445 ;; *) echo "Unbekannter Teil $teil"; exit 2 ;; esac
+# PROBE_DATENBANK=postgres: alles mit PostgreSQL statt SQLite, auf eigenen Ports
+[ "${PROBE_DATENBANK:-sqlite}" = sqlite ] || port=$((port + 10))
 # Mit PROBE_SIGNATUR=1 (nur im Workflow, mit signiertem Paket) prüft der Installer die Signatur
 ohne_signatur=1
 [ -z "${PROBE_SIGNATUR:-}" ] || ohne_signatur=""
@@ -56,6 +58,11 @@ scheitert() { # was befehl … – der Befehl muss einen Fehler melden
     echo "✓ $was: $(grep '✗' "$arbeit/ausgabe" | tail -n 1)"
 }
 eduksx() { sh "$ordner/eduksx" "$@"; }
+abfrage() { # modul sql – erste Spalte der ersten Zeile, mit der Datenbank des Moduls
+    # shellcheck disable=SC2016  # PHP-Variablen
+    { cat tests/attrappe/db.php; printf '$e = db()->query(getenv("SQL")); echo $e->columnCount() ? $e->fetchColumn() : "";'; } \
+        | docker exec -i -e "SQL=$2" -u www-data "$EDUKSX_PROJEKT-$1-1" php
+}
 modul() { m="$1"; shift; docker exec -u www-data "$EDUKSX_PROJEKT-$m-1" php artisan "$@"; }
 seite() { # host pfad [weitere curl-optionen]
     h="$1"; p="$2"; shift 2
@@ -69,7 +76,7 @@ if [ "$teil" != echt ]; then
         kaputt=""; [ "$v" = 3 ] && kaputt=1
         for m in glossary registry; do
             docker build -q -t "eduksx-attrappe/$m:$v" --build-arg "MODUL=$m" --build-arg "VERSION=0.0.$v" \
-                --build-arg "KAPUTT=$kaputt" tests/attrappe > /dev/null
+                --build-arg "KAPUTT=$kaputt" ${PROBE_BASIS:+--build-arg "BASIS=$PROBE_BASIS"} tests/attrappe > /dev/null
         done
     done
     bauen() { # version stand
@@ -101,6 +108,7 @@ EDUKSX_DOMAIN=suite.example
 EDUKSX_ADMIN_EMAIL=informatik@schule.example
 EDUKSX_MODULE=$module
 EDUKSX_TLS=intern
+EDUKSX_DATENBANK=${PROBE_DATENBANK:-sqlite}
 EDUKSX_SICHERUNG=$arbeit/nas
 EDUKSX_PROJEKT=$EDUKSX_PROJEKT
 EDUKSX_HTTP_PORT=$((port - 363))
@@ -152,10 +160,10 @@ if [ "$teil" = echt ]; then
         grep -Eq '^Einmalpasswort  .{12,}$' "$ordner/einmalpasswort-$m.txt" || { echo "✗ $m: Einmalpasswort fehlt in der Datei"; exit 1; }
         scheitert "$m: vorhandene Datei bleibt" eduksx admin "$m" admin@schule.example
     done
-    konten() { docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r 'echo (new PDO("sqlite:".getenv("DB_DATABASE")))->query("select count(*) from users")->fetchColumn();'; }
+    konten() { abfrage glossary "select count(*) from users"; }
     gleich 1 "$(konten)" "Administratorkonto angelegt"
     enthaelt "$(eduksx sichern)" "✓" "Sicherung"
-    docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r '(new PDO("sqlite:".getenv("DB_DATABASE")))->exec("delete from users");'
+    abfrage glossary "delete from users"
     gleich 0 "$(konten)" "Konto nach der Sicherung verloren"
     enthaelt "$(eduksx sicherung-testen)" "✓" "Sicherung lässt sich zurückspielen"
     eduksx wiederherstellen --ja
@@ -197,10 +205,18 @@ gleich "Beat,Dora" "$(modul glossary probe:personen)" "Test der Sicherung lässt
 eduksx wiederherstellen --ja > /dev/null
 gleich "Beat" "$(modul glossary probe:personen)" "Stand der Sicherung zurück, gelöschte Person bleibt gelöscht"
 gleich "Carla" "$(modul registry probe:personen)" "Registry zurück"
-gleich 0 "$(docker exec -u www-data "$EDUKSX_PROJEKT-glossary-1" php -r 'echo (new PDO("sqlite:".getenv("DB_DATABASE")))->query("select count(*) from sessions")->fetchColumn();')" \
+gleich 0 "$(abfrage glossary "select count(*) from sessions")" \
     "Keine Sitzungen in der Sicherung"
 if grep -rq Anna "$arbeit/nas"; then echo "✗ Klartext in der Sicherung"; exit 1; fi
 echo "✓ Sicherung ist verschlüsselt"
+
+schritt "Löschregister sofort gesichert"
+modul registry probe:loeschen 1
+docker exec "$EDUKSX_PROJEKT-dienst-1" sh "$ordner/eduksx" takt
+eduksx wiederherstellen --ja > /dev/null
+gleich "" "$(modul registry probe:personen)" "Löschung nach der letzten Datensicherung gilt weiter"
+enthaelt "$(cat "$ordner/status/loeschregister.json")" "Löschregister gesichert" "Register im Takt gesichert"
+modul registry probe:person Carla
 
 schritt "Neuer Server: Wiederherstellung nur mit Sicherung und Blatt"
 eduksx sichern
@@ -216,10 +232,47 @@ gleich "" "$(modul glossary probe:personen)" "Neuer Server ist leer"
 eduksx wiederherstellen --ja > /dev/null
 gleich "Beat" "$(modul glossary probe:personen)" "Daten auf dem neuen Server"
 gleich "Carla" "$(modul registry probe:personen)" "Daten der Registry auf dem neuen Server"
+
+schritt "Notfall N1: Löschregister beschädigt, Sicherung vorhanden"
+rm -f "$ordner"/loeschregister/glossary/loeschregister/*
+eduksx notfall register-holen glossary > /dev/null
+modul glossary eduksx:loeschregister --pruefen
+echo "✓ Löschregister zurück"
+
+schritt "Notfall N4: Daten verloren, Löschregister gilt weiter"
+eduksx notfall daten-neu registry --ja > /dev/null
+gleich "" "$(modul registry probe:personen)" "Registry beginnt leer"
+gleich 1 "$(cat "$ordner"/loeschregister/registry/loeschregister/register.txt)" "Löschregister noch da"
+
 schritt "Ältere Sicherung auf dem neuen Server"
 erste="$(eduksx sicherungen | awk '$1 ~ /^[0-9a-f]{8}$/ { print $1; exit }')"
 eduksx wiederherstellen "$erste" --ja > /dev/null
 gleich "Beat" "$(modul glossary probe:personen)" "Löschregister aus der Sicherung gilt auch auf dem neuen Server"
+
+schritt "Notfall N3: Löschregister und seine Sicherung verloren"
+scheitert "Neues Register, solange es eine Sicherung gibt" eduksx notfall register-neu glossary --ja
+rm -rf "$arbeit/nas/loeschregister"
+rm -f "$ordner"/loeschregister/glossary/loeschregister/*
+eduksx notfall register-neu glossary --ja > /dev/null
+gleich "Beat" "$(modul glossary probe:personen)" "Laufende Daten unverändert"
+scheitert "Alte Sicherung ist gesperrt" eduksx wiederherstellen "$erste" --ja
+gleich "Beat" "$(modul glossary probe:personen)" "Daten nach dem abgelehnten Einspielen"
+eduksx wiederherstellen --ja > /dev/null
+gleich "Beat" "$(modul glossary probe:personen)" "Neue Sicherung lässt sich einspielen"
+
+schritt "Meldung per E-Mail"
+scheitert "Ohne Einstellungen" eduksx mail-test
+netz="${EDUKSX_PROJEKT}_glossary"
+docker run -d --name "$EDUKSX_PROJEKT-mail" --label "com.docker.compose.project=$EDUKSX_PROJEKT" --network "$netz" --network-alias mail.example \
+    -v "$PWD/tests/mailserver.php:/m.php:ro" --entrypoint php "eduksx-attrappe/glossary:1" /m.php > /dev/null
+printf 'MAIL_HOST=mail.example\nMAIL_PORT=2525\nMAIL_FROM_ADDRESS=noreply@schule.example\n' >> "$ordner/einstellungen/alle.env"
+eduksx mail-test
+mv "$arbeit/nas" "$arbeit/nas-weg"
+sed -i 's#^EDUKSX_SICHERUNG=.*#EDUKSX_SICHERUNG=/dev/null/weg#' "$ordner/.env"
+eduksx sichern > /dev/null 2>&1 || true
+post="$(docker logs "$EDUKSX_PROJEKT-mail" 2>&1)"
+enthaelt "$post" "An: <informatik@schule.example>" "Meldung an die verantwortliche Person"
+enthaelt "$post" "Fehler: Sicherung fehlgeschlagen" "Meldung nennt die gescheiterte Sicherung"
 
 else
 

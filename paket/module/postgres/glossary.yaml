@@ -1,0 +1,31 @@
+# EduKSX-Glossary mit PostgreSQL (nur mit EDUKSX_DATENBANK=postgres)
+x-datenbank: &datenbank
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: '5432'
+    DB_DATABASE: glossary
+    DB_USERNAME: glossary
+    DB_PASSWORD_FILE: /run/secrets/eduksx/db_password
+    # Netz nur innerhalb dieses Servers
+    DB_SSLMODE: disable
+
+x-bereit: &bereit
+    postgres:
+        condition: service_healthy
+
+services:
+    postgres:
+        networks:
+            - glossary
+
+    glossary:
+        depends_on: *bereit
+        environment: *datenbank
+
+    glossary-worker:
+        depends_on: *bereit
+        environment: *datenbank
+
+    glossary-scheduler:
+        depends_on: *bereit
+        environment: *datenbank

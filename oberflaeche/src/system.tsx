@@ -14,10 +14,13 @@ type Stand = {
     version: string;
     frei_gb: number;
     updates: string;
+    mail: boolean;
     module: { schluessel: string; name: string; version: string; zustand: string }[];
     sicherung: Vorgang;
+    loeschregister: Vorgang;
     test: Vorgang;
     update: Vorgang;
+    blatt: Vorgang;
 };
 
 const STUNDE = 3_600_000;
@@ -82,6 +85,11 @@ function Inhalt({ stand }: { stand: Stand }) {
             {stand.frei_gb < 5 && (
                 <Alert variant="warning" title="Wenig Speicher">Auf dem Server sind noch {stand.frei_gb} GB frei. Bitte Platz schaffen.</Alert>
             )}
+            {!stand.mail && (
+                <Alert variant="warning" title="Keine Meldung bei Fehlern">
+                    Der E-Mail-Versand ist nicht eingerichtet. Schlägt eine Sicherung oder ein Update fehl, steht es nur auf dieser Seite.
+                </Alert>
+            )}
             <Tabelle titel="Module" spalten={['Modul', 'Version', 'Zustand']}>
                 {stand.module.map((m) => (
                     <TableRow key={m.schluessel}>
@@ -93,8 +101,10 @@ function Inhalt({ stand }: { stand: Stand }) {
             </Tabelle>
             <Tabelle titel="Betrieb" spalten={['Vorgang', 'Zuletzt', 'Ergebnis']}>
                 <VorgangZeile titel="Sicherung" vorgang={stand.sicherung} hoechstalter={26 * STUNDE} nochNie={<Zustand art="warning">Noch keine Sicherung</Zustand>} />
+                <VorgangZeile titel="Löschregister" vorgang={stand.loeschregister} nochNie="Bisher keine Löschung." />
                 <VorgangZeile titel="Wiederherstellungstest" vorgang={stand.test} hoechstalter={32 * 24 * STUNDE} nochNie={<Zustand art="warning">Noch kein Test</Zustand>} />
                 <VorgangZeile titel="Update" vorgang={stand.update} nochNie={stand.updates === 'korrekturen' ? 'Korrekturen laufen automatisch, bisher keine.' : 'Automatische Updates sind ausgeschaltet.'} />
+                <VorgangZeile titel="Wiederherstellungsblatt" vorgang={stand.blatt} hoechstalter={365 * 24 * STUNDE} nochNie={<Zustand art="warning">Noch nicht gedruckt</Zustand>} />
             </Tabelle>
             <Text muted>
                 Stand {zeit(stand.am)}, freier Speicher {stand.frei_gb} GB. Sichern, aktualisieren und wiederherstellen: auf dem Server mit{' '}
