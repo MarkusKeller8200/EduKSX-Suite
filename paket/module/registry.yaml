@@ -1,0 +1,77 @@
+# EduKSX-Registry in der Suite: Web, Warteschlange und geplante Aufgaben aus demselben Image (Plattform §6)
+# Werte wie docker/schule.env.example der Registry: keine Anbindung nach aussen, bis die Schule sie einrichtet
+x-umgebung: &umgebung
+    APP_URL: https://registry.${EDUKSX_DOMAIN}
+    APP_STUFE: stabil
+    APP_KEY_FILE: /run/secrets/eduksx/app_key
+    REGISTRY_SPECIAL_NEEDS_KEY_FILE: /run/secrets/eduksx/special_needs_key
+    REGISTRY_SPECIAL_DETAILS_KEY_FILE: /run/secrets/eduksx/special_details_key
+    QUEUE_CONNECTION: database
+    REGISTRY_TEST_MODE: 'false'
+    REGISTRY_SIGNATURE_DRIVER: fake
+    REGISTRY_ESCOLA_DRIVER: fake
+    EDUKSX_AUTH_LOCAL: 'true'
+    # Löschregister ausserhalb von data/: wird nie mit der Datenbank zurückgespielt (Selbst-Hosting §4.3a)
+    EDUKSX_ERASURE_KEY_FILE: /run/secrets/eduksx/erasure_key
+    EDUKSX_ERASURE_PATH: /var/lib/eduksx/register/loeschregister
+    EDUKSX_REST_REGISTER_PATH: /var/lib/eduksx/register/ruheregister
+
+x-modul: &modul
+    image: ${REGISTRY_IMAGE:?}
+    restart: unless-stopped
+    logging:
+        driver: json-file
+        options:
+            max-size: 10m
+            max-file: '3'
+    env_file:
+        - path: ${EDUKSX_DIR}/einstellungen/alle.env
+          required: false
+        - path: ${EDUKSX_DIR}/einstellungen/registry.env
+          required: false
+    volumes:
+        - ${EDUKSX_DIR}/data/registry:/var/www/html/storage
+        - ${EDUKSX_DIR}/loeschregister/registry:/var/lib/eduksx/register
+        - ${EDUKSX_DIR}/secrets/registry:/run/secrets/eduksx:ro
+    networks:
+        - registry
+
+services:
+    # Eigenes Netz je Modul: Nur Caddy erreicht das Modul, die Module sehen einander nicht
+    caddy:
+        networks:
+            - registry
+
+    registry:
+        <<: *modul
+        environment:
+            <<: *umgebung
+
+    registry-worker:
+        <<: *modul
+        user: www-data
+        depends_on:
+            registry:
+                condition: service_healthy
+        environment:
+            <<: *umgebung
+            REGISTRY_ROLE: worker
+        command: php artisan queue:work --tries=3 --backoff=60 --max-time=3600
+        healthcheck:
+            disable: true
+
+    registry-scheduler:
+        <<: *modul
+        user: www-data
+        depends_on:
+            registry:
+                condition: service_healthy
+        environment:
+            <<: *umgebung
+            REGISTRY_ROLE: scheduler
+        command: php artisan schedule:work
+        healthcheck:
+            disable: true
+
+networks:
+    registry:

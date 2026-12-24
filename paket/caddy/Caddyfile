@@ -1,0 +1,93 @@
+# Eingang der EduKSX-Suite. Die Adressen der Module schreibt «eduksx» nach /etc/eduksx/module.caddy.
+import /etc/caddy/global-{$EDUKSX_TLS}.caddy
+
+(tls_auto) {
+	tls {$EDUKSX_ADMIN_EMAIL}
+}
+(tls_intern) {
+	tls internal
+}
+(tls_eigen) {
+	tls /etc/eduksx/zertifikat/zertifikat.pem /etc/eduksx/zertifikat/schluessel.pem
+}
+(tls_proxy) {
+	vars tls proxy
+}
+
+# Ein Modul: Startet es gerade oder läuft ein Update, erscheint die Wartungsseite statt einer Fehlermeldung
+(modul) {
+	import tls_{$EDUKSX_TLS}
+	encode
+	reverse_proxy {args[0]}:80
+	handle_errors 502 503 504 {
+		root * /srv/startseite
+		rewrite * /wartung.html
+		header Cache-Control no-store
+		header Retry-After 30
+		file_server {
+			status 503
+		}
+	}
+}
+
+# Zustand eines Moduls für die Startseite: nur «läuft» oder nicht, kein Inhalt des Moduls
+(zustand) {
+	handle /zustand/{args[0]} {
+		rewrite * /up
+		reverse_proxy {args[0]}:80 {
+			header_up Host {args[0]}.{$EDUKSX_DOMAIN}
+			@laeuft status 2xx
+			handle_response @laeuft {
+				header Cache-Control no-store
+				respond "ok" 200
+			}
+			handle_response {
+				respond "fehler" 503
+			}
+		}
+	}
+}
+
+{$EDUKSX_SCHEMA}{$EDUKSX_DOMAIN} {
+	import tls_{$EDUKSX_TLS}
+	encode
+	root * /srv/startseite
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	import /etc/eduksx/zustand.caddy
+	handle /zustand/* {
+		respond 404
+	}
+	handle /module.json {
+		root * /srv/status
+		header Cache-Control no-store
+		file_server
+	}
+	handle /system* {
+		basic_auth {
+			import /etc/eduksx/system.auth
+		}
+		header Cache-Control no-store
+		handle /system/stand.json {
+			root * /srv/status
+			rewrite * /stand.json
+			file_server
+		}
+		handle {
+			file_server
+		}
+	}
+	handle {
+		file_server
+	}
+	handle_errors 502 503 504 {
+		respond "fehler" 503
+	}
+}
+
+import /etc/eduksx/module.caddy

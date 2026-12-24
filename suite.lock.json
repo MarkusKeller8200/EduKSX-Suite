@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "images": {
+    "glossary": {
+      "image": "ghcr.io/markuskeller8200/eduksx-glossary",
+      "tag": "0.23.0",
+      "digest": "sha256:a46593c2afa5705dc278ea878a5798496db1fb8bf56b3bfe18ee8112ef1d96af"
+    },
+    "registry": {
+      "image": "ghcr.io/markuskeller8200/eduksx-registry",
+      "tag": "main-e8e8a43",
+      "digest": "sha256:7266f8186958bb693b365df21f05a55d48a1261c6b7b96a89c12eafabaf999ae"
+    },
+    "caddy": {
+      "image": "docker.io/library/caddy",
+      "tag": "2-alpine",
+      "digest": "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+    },
+    "restic": {
+      "image": "docker.io/restic/restic",
+      "tag": "0.20.0",
+      "digest": "sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a"
+    },
+    "docker": {
+      "image": "docker.io/library/docker",
+      "tag": "29-cli",
+      "digest": "sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439"
+    },
+    "cosign": {
+      "image": "ghcr.io/sigstore/cosign/cosign",
+      "tag": "v3.0.4",
+      "digest": "sha256:0b015a3557a64a751712da8a6395534160018eaaa2d969882a85a336de9adb70"
+    }
+  }
+}

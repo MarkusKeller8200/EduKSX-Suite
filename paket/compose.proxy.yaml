@@ -1,0 +1,5 @@
+# Hinter einem vorhandenen Proxy (EDUKSX_TLS=proxy): nur HTTP, Vorgabe nur auf diesem Server erreichbar
+services:
+    caddy:
+        ports:
+            - '${EDUKSX_PROXY_LISTEN:-127.0.0.1:8080}:80'

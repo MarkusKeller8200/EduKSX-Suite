@@ -11,6 +11,53 @@
     "vorlage": "Vorlagen, Formatbeschreibungen und Texte"
   },
   "items": [
-    {"id": "app", "group": "app", "name": "EduKSX-Suite", "use": "Dieses Projekt", "license": "AGPL-3.0-or-later", "url": "https://github.com/MarkusKeller8200/eduksx-suite"}
+    {
+      "id": "app",
+      "group": "app",
+      "name": "EduKSX-Suite",
+      "use": "Dieses Projekt",
+      "license": "AGPL-3.0-or-later",
+      "url": "https://github.com/MarkusKeller8200/eduksx-suite"
+    },
+    {
+      "id": "caddy",
+      "group": "laufzeit",
+      "name": "Caddy",
+      "use": "Eingang der Suite: HTTPS, Startseite, Weiterleitung zu den Modulen (Image)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/caddyserver/caddy"
+    },
+    {
+      "id": "restic",
+      "group": "laufzeit",
+      "name": "restic",
+      "use": "Verschlüsselte Sicherung (Image)",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/restic/restic"
+    },
+    {
+      "id": "docker-cli",
+      "group": "laufzeit",
+      "name": "Docker CLI und Compose",
+      "use": "Container «dienst»: Sicherung und Updates (Image)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/docker/cli"
+    },
+    {
+      "id": "cosign",
+      "group": "laufzeit",
+      "name": "cosign",
+      "use": "Signatur von Paket und Modul-Images prüfen (Image)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/sigstore/cosign"
+    },
+    {
+      "id": "eduksx-ui",
+      "group": "laufzeit",
+      "name": "EduKSX-UI",
+      "use": "Farben und Logos der Startseite (kopiert)",
+      "license": "MIT",
+      "url": "https://github.com/MarkusKeller8200/EduKSX-UI"
+    }
   ]
 }

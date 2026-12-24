@@ -1,0 +1,59 @@
+# Modulkatalog der EduKSX-Suite: was in das Bundle kommt. Einzige Quelle für werkzeuge/sperren.py und werkzeuge/bauen.py.
+#
+# Neues Modul aufnehmen (docs/KONZEPT-SUITE.md §4.2):
+#   1. hier einen Abschnitt [[modul]] ergänzen
+#   2. paket/module/<schluessel>.yaml anlegen (Compose-Baustein)
+#   3. Icon aus EduKSX-UI nach paket/startseite/icons/ kopieren (eduksx-<schluessel>-tile-light.svg und -tile-dark.svg)
+#   4. python3 werkzeuge/sperren.py   → schreibt den Digest nach suite.lock.json
+#   5. sh tests/pruefen.sh
+
+[suite]
+name = "EduKSX-Suite"
+repo = "MarkusKeller8200/EduKSX-Suite"
+
+[[modul]]
+schluessel = "glossary"
+name = "EduKSX-Glossary"
+untertitel = "Begriffe und Abkürzungen"
+image = "ghcr.io/markuskeller8200/eduksx-glossary"
+tag = "0.23.0"
+repo = "MarkusKeller8200/EduKSX-Glossary"
+geheimnisse = ["app_key", "erasure_key"]
+
+[[modul]]
+schluessel = "registry"
+name = "EduKSX-Registry"
+untertitel = "Klasseneinteilung und Schullaufbahn"
+image = "ghcr.io/markuskeller8200/eduksx-registry"
+# Die Registry veröffentlicht noch keine Images mit Versionsnummer (docs/FRAGEN.md F4): Stand von main vom 23.12.2026
+tag = "main-e8e8a43"
+repo = "MarkusKeller8200/EduKSX-Registry"
+geheimnisse = ["app_key", "erasure_key", "special_needs_key", "special_details_key"]
+
+# Dienste der Suite selbst
+[[dienst]]
+schluessel = "caddy"
+image = "docker.io/library/caddy"
+tag = "2-alpine"
+
+[[dienst]]
+schluessel = "restic"
+image = "docker.io/restic/restic"
+tag = "0.20.0"
+
+[[dienst]]
+schluessel = "docker"
+image = "docker.io/library/docker"
+tag = "29-cli"
+
+[[dienst]]
+schluessel = "cosign"
+image = "ghcr.io/sigstore/cosign/cosign"
+tag = "v3.0.4"
+
+# Noch nicht im Bundle, mit Grund. Kein Einfluss auf den Bau; docs/KONZEPT-SUITE.md §4.3 führt dieselbe Liste.
+[geplant]
+codex = "veröffentlicht noch kein Image"
+intranet = "privates Repository (sek-intranet), noch kein EduKSX-Image"
+connectors = "eigener Stack (Python), Betriebsart im Bundle nicht entschieden"
+ident = "läuft zentral, nie vor Ort (SH-E1)"

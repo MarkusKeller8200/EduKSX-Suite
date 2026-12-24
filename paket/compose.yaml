@@ -1,0 +1,72 @@
+# Grundgerüst der EduKSX-Suite: Eingang (Caddy), Dienst für Updates und Sicherung, Werkzeuge.
+# Nicht von Hand starten, sondern mit «eduksx start»: Das Skript setzt die Bausteine der eingeschalteten Module zusammen.
+name: ${EDUKSX_PROJEKT:-eduksx}
+
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: 10m
+        max-file: '3'
+
+services:
+    caddy:
+        image: ${CADDY_IMAGE:?}
+        restart: unless-stopped
+        logging: *logging
+        environment:
+            EDUKSX_DOMAIN: ${EDUKSX_DOMAIN:?EDUKSX_DOMAIN fehlt in .env}
+            EDUKSX_SCHEMA: ${EDUKSX_SCHEMA:?}
+            EDUKSX_TLS: ${EDUKSX_TLS:?}
+            EDUKSX_ADMIN_EMAIL: ${EDUKSX_ADMIN_EMAIL:?EDUKSX_ADMIN_EMAIL fehlt in .env}
+            # Prüfwert der erzeugten Dateien: Ändern sie sich, startet Caddy neu
+            EDUKSX_STAND: ${EDUKSX_STAND:-}
+        volumes:
+            - ${EDUKSX_PAKET:?}/caddy:/etc/caddy:ro
+            - ${EDUKSX_PAKET}/startseite:/srv/startseite:ro
+            - ${EDUKSX_DIR:?}/caddy:/etc/eduksx:ro
+            - ${EDUKSX_DIR}/status:/srv/status:ro
+            - ${EDUKSX_DIR}/data/caddy:/data
+        networks:
+            - default
+
+    # Hat als Einziger Zugriff auf Docker, die Module nie. Führt jede Minute «eduksx takt» aus: Sicherung,
+    # automatische Korrekturen im Zeitfenster, Zustand für die Seite «System».
+    dienst:
+        image: ${DOCKER_IMAGE:?}
+        restart: unless-stopped
+        logging: *logging
+        environment:
+            EDUKSX_DIR: ${EDUKSX_DIR}
+            EDUKSX_IM_DIENST: '1'
+            HTTPS_PROXY: ${HTTPS_PROXY:-}
+        entrypoint: ['sh', '-c', 'while true; do sh "$$EDUKSX_DIR/eduksx" takt; sleep 60; done']
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock
+            - ${EDUKSX_DIR}:${EDUKSX_DIR}
+        init: true
+
+    restic:
+        image: ${RESTIC_IMAGE:?}
+        profiles: [werkzeug]
+        network_mode: ${EDUKSX_RESTIC_NETZ:-bridge}
+        env_file:
+            - path: ${EDUKSX_DIR}/einstellungen/sicherung.env
+              required: false
+        environment:
+            RESTIC_PASSWORD_FILE: /suite/secrets/restic_password
+            RESTIC_CACHE_DIR: /suite/data/restic-cache
+        volumes:
+            - ${EDUKSX_DIR}:/suite
+            - ${EDUKSX_SICHERUNG_ORDNER:?}:/sicherung
+
+    cosign:
+        image: ${COSIGN_IMAGE:?}
+        profiles: [werkzeug]
+        network_mode: bridge
+        # Das Paket gehört root und ist nur für root lesbar
+        user: '0'
+        environment:
+            HOME: /tmp
+            HTTPS_PROXY: ${HTTPS_PROXY:-}
+        volumes:
+            - ${EDUKSX_DIR}/eingang:/eingang:ro

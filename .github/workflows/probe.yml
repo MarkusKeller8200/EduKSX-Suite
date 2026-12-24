@@ -1,0 +1,78 @@
+name: probe
+
+# Das Bundle bauen, auf einem frischen Rechner installieren und durchspielen. Eigener Workflow der Suite, nicht Teil des
+# Blueprints. Auf main wird das Paket signiert (cosign ohne Schlüssel, GitHub OIDC); release.yml hängt genau dieses geprüfte
+# Paket ans Release ([release_dateien] in .github/blueprint.toml). Der Dateiname steht in der Signatur: nicht umbenennen,
+# sonst lehnen bestehende Installationen neue Versionen ab.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  paket:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # nur für die Signatur auf main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Signaturen der Module prüfen
+        run: python3 werkzeuge/sperren.py --signaturen
+      - name: Paket bauen
+        run: python3 werkzeuge/bauen.py
+      - name: Paket signieren
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          cosign="$(python3 -c 'import json; e = json.load(open("suite.lock.json"))["images"]["cosign"]; print(e["image"] + "@" + e["digest"])')"
+          paket="$(basename dist/*.tar.gz)"
+          docker run --rm --user "$(id -u)" -e HOME=/tmp -e GITHUB_ACTIONS -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+            -e ACTIONS_ID_TOKEN_REQUEST_URL -v "$PWD/dist:/dist" "$cosign" \
+            sign-blob --yes --bundle "/dist/$paket.sigstore.json" "/dist/$paket"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eduksx-suite-paket
+          path: dist/
+          if-no-files-found: error
+
+  attrappen:
+    name: attrappen (${{ matrix.teil }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [betrieb, update]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo sh tests/probe.sh ${{ matrix.teil }}
+
+  echt:
+    needs: paket
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: eduksx-suite-paket
+          path: dist
+      - name: Paket mit den echten Modulen installieren und durchspielen
+        env:
+          PROBE_SIGNATUR: ${{ github.event_name == 'push' && '1' || '' }}
+        run: sudo --preserve-env=PROBE_SIGNATUR sh tests/probe.sh echt "$(ls dist/*.tar.gz)"
