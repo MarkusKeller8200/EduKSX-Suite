@@ -24,6 +24,19 @@ for m in glossary registry; do
 done
 [ "$(grep -c '^Einmalpasswort  .' einmalpasswort.txt)" = 2 ] || { echo "✗ Einmalpasswörter fehlen in der Datei"; exit 1; }
 echo "✓ Einmalpasswörter für beide Module in der Datei"
+for m in glossary registry; do
+    # Anmelden wie im Browser: Cookies holen, Formular absenden. Ein falsches Passwort führt zurück zu /anmelden
+    passwort="$(awk -v m="$m" '$1 == "Adresse" { da = index($2, "//" m ".") } da && $1 == "Einmalpasswort" { print $2; exit }' einmalpasswort.txt)"
+    cookies="$(mktemp)"
+    seite "$m" /anmelden -c "$cookies" -o /dev/null
+    xsrf="$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$cookies" | sed 's/%3D/=/g')"
+    ziel="$(seite "$m" /anmelden -b "$cookies" -o /dev/null -w '%{http_code} %{redirect_url}' -H "X-XSRF-TOKEN: $xsrf" \
+        -H "Referer: http://$m.eduksx.localhost:8480/anmelden" --data-urlencode email=admin@schule.example --data-urlencode "password=$passwort")"
+    case "$ziel" in
+        "302 "*/anmelden | [!3]*) echo "✗ $m: Anmeldung mit dem Einmalpasswort: $ziel"; exit 1 ;;
+        *) echo "✓ $m: Anmeldung mit dem Einmalpasswort, weiter zu ${ziel#* }" ;;
+    esac
+done
 vorher="$(cksum einmalpasswort.txt)"
 sh lokal-testen.sh > /dev/null
 [ "$vorher" = "$(cksum einmalpasswort.txt)" ] || { echo "✗ Zweiter Start ändert die Zugangsdaten"; exit 1; }
