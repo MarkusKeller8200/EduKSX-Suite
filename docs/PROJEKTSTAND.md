@@ -7,7 +7,7 @@
 
 | Bereich | Stand | Seit Version | Konzept |
 |---|---|---|---|
-| GitHub-Ablauf | Blueprint 0.16.0, Einstellungen teils von Hand offen | – | Blueprint |
+| GitHub-Ablauf | Blueprint 0.16.0; Rulesets erst nach dem Merge von PR #18 | – | Blueprint |
 | Modulkatalog, Digests, Build (#2, #15) | Im Test | – | KONZEPT-SUITE §2, §4 |
 | Installer (#3) | Im Test | – | Selbst-Hosting §4.1 |
 | Updates mit Rücksprung (#4) | Im Test; zwischen zwei echten Versionen noch nicht möglich | – | Selbst-Hosting §4.2 |

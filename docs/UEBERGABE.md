@@ -23,7 +23,9 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
   läuft darum nur auf GitHub, `betrieb` und `update` auch lokal.
 - `probe.yml` nicht umbenennen: Der Dateiname steht in der Signatur, die Installationen prüfen.
 - In `paket/eduksx` gibt es keine lokalen Variablen (POSIX): Hilfsfunktionen brauchen eigene Namen, nie `$m`.
-- Von Hand offen: Secret `BLUEPRINT_ADMIN_TOKEN` für den Workflow «Einstellungen anwenden», dazu die Liste «Von Hand» des Blueprints.
+- Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt (24.12.2026). Offen ist
+  der erste Lauf des Workflows «Einstellungen anwenden», er geht erst nach dem Merge von PR #18.
+- GitHub schliesst verknüpfte Issues beim Merge: In PRs nur «Refs #n» schreiben, wenn ein Issue bis zum Test offen bleiben soll.
 - Schutzbedarf «vertraulich», Repo aber öffentlich: nur Code, nur erfundene Testdaten.
 
 **Arbeitsregeln** (siehe AGENTS.md)
