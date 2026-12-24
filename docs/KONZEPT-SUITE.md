@@ -113,7 +113,7 @@ Versionen lässt sich erst prüfen, wenn es zwei Versionen der Suite gibt (ZU PR
 - Die Startseite kennt nur die Liste der Module. Die Seite «System» ist mit Passwort geschützt und enthält keine Personendaten.
 - Die Suite meldet nichts nach aussen. Sie ruft GitHub (Updates), die Registrys der Images und die Prüfstelle der Signaturen auf.
 
-Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([DATENSCHUTZ.md](DATENSCHUTZ.md), OFFEN).
+Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([DATENSCHUTZ.md](DATENSCHUTZ.md), #28, OFFEN).
 
 ## 7. Grenzen des Prototyps
 

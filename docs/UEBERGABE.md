@@ -14,6 +14,7 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
 | Issue | Status | Inhalt |
 |---|---|---|
 | #2, #3, #4, #5, #7, #8, #14, #15, #16, #17, #23, #24 | Im Test | Prototyp, Konzept, Blueprint 0.16.0 (PR #18) |
+| #28 | Offen (`triage`) | DSFA bzw. Vorabkontrolle klären, vor echten Daten (Frage F2) |
 | #6 | Offen (`triage`) | VM-Vorlage; der Release-Weg ist geklärt (Workflow `probe` liefert das Paket) |
 | #10 | Offen (`triage`) | Abgleich mit Architektur 0.4.0, Notfallwege, Meldung an den Leitstand |
 | #19, #20, #21, #22, #25 | Offen (`triage`) | Codex, PostgreSQL, E-Mail bei Fehlern, Löschregister sofort sichern, Modulwechsel in den Modulen (braucht EduKSX-Core #522) |
@@ -26,9 +27,9 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
   heben. Bekannte Lücken meldet der Workflow `abhaengigkeiten-pruefen`.
 - `probe.yml` nicht umbenennen: Der Dateiname steht in der Signatur, die Installationen prüfen.
 - In `paket/eduksx` gibt es keine lokalen Variablen (POSIX): Hilfsfunktionen brauchen eigene Namen, nie `$m`.
-- Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt (24.12.2026). Offen ist
-  der erste Lauf des Workflows «Einstellungen anwenden», er brach am 24.12.2026 mit 403 ab: Dem Token
-  fehlt eine Berechtigung.
+- Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt, «Einstellungen
+  anwenden» lief am 24.12.2026. `main` ist durch ein Ruleset geschützt, Actions laufen nur mit gepinntem Commit. Bricht der
+  Workflow mit 403 ab, fehlt das Repository in der Liste des Tokens.
 - GitHub schliesst verknüpfte Issues beim Merge: In PRs nur «Refs #n» schreiben, wenn ein Issue bis zum Test offen bleiben soll.
 - Schutzbedarf «vertraulich», Repo aber öffentlich: nur Code, nur erfundene Testdaten.
 
