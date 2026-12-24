@@ -1,0 +1,716 @@
+#!/bin/sh
+# EduKSX-Suite verwalten. Aufruf auf dem Server als root: eduksx <befehl>   (Übersicht: eduksx hilfe)
+#
+# Läuft auf dem Server (dash) und im Container «dienst» (busybox ash), darum nur POSIX-Shell.
+# Alles zu einer Version liegt in versionen/<Version>/; .env nennt die laufende. Ein Update schaltet nur um.
+set -eu
+umask 077
+
+EDUKSX_DIR="${EDUKSX_DIR:-/opt/eduksx}"
+UMGEBUNG="$EDUKSX_DIR/.env"
+STATUS="$EDUKSX_DIR/status"
+TAB="$(printf '\t')"
+
+sagen() { printf '%s\n' "$*"; }
+fehler() { printf '✗ %s\n' "$*" >&2; exit 1; }
+jetzt() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# --- Konfiguration ---------------------------------------------------------------------------------------------------
+
+einlesen() { # datei – Zeilen NAME=WERT in die Umgebung übernehmen, ohne sie auszuführen
+    while IFS= read -r zeile || [ -n "$zeile" ]; do
+        case "$zeile" in
+            [A-Z]*=*) export "${zeile%%=*}=${zeile#*=}" ;;
+        esac
+    done < "$1"
+}
+
+setzen() { # name wert – Zeile in .env ersetzen oder anfügen
+    { grep -v "^$1=" "$UMGEBUNG" || true; printf '%s=%s\n' "$1" "$2"; } > "$UMGEBUNG.neu"
+    mv "$UMGEBUNG.neu" "$UMGEBUNG"
+    export "$1=$2"
+}
+
+laden() { # [version] – Umgebung für eine Version, Vorgabe: die laufende
+    [ -f "$UMGEBUNG" ] || fehler "Keine Installation in $EDUKSX_DIR (.env fehlt)."
+    einlesen "$UMGEBUNG"
+    export EDUKSX_DIR
+    export COMPOSE_PROGRESS=quiet
+    EDUKSX_VERSION="${1:-$EDUKSX_VERSION}"
+    export EDUKSX_VERSION
+    export EDUKSX_PAKET="$EDUKSX_DIR/versionen/$EDUKSX_VERSION"
+    [ -f "$EDUKSX_PAKET/suite.env" ] || fehler "Version $EDUKSX_VERSION fehlt in $EDUKSX_DIR/versionen."
+    einlesen "$EDUKSX_PAKET/suite.env"
+    # Schema, unter dem Caddy lauscht, und Adresse, unter der die Leute die Module aufrufen
+    case "$EDUKSX_TLS" in proxy|lokal) EDUKSX_SCHEMA="http://" ;; *) EDUKSX_SCHEMA="https://" ;; esac
+    EDUKSX_APP_SCHEMA="https://"
+    EDUKSX_APP_PORT=""
+    EDUKSX_COOKIE_SICHER=true
+    if [ "$EDUKSX_TLS" = lokal ]; then # nur Testanwendung auf dem eigenen Rechner, ohne HTTPS
+        EDUKSX_APP_SCHEMA="http://"
+        EDUKSX_APP_PORT=":${EDUKSX_PROXY_LISTEN##*:}"
+        EDUKSX_COOKIE_SICHER=false
+    fi
+    export EDUKSX_APP_SCHEMA EDUKSX_APP_PORT EDUKSX_COOKIE_SICHER
+    # Ziel der Sicherung: Ordner (auch ein eingebundenes NAS) oder eine Adresse von restic, z. B. s3:https://…
+    case "$EDUKSX_SICHERUNG" in
+        /*) EDUKSX_SICHERUNG_ORDNER="$EDUKSX_SICHERUNG"; ZIEL=/sicherung ;;
+        *) EDUKSX_SICHERUNG_ORDNER="$EDUKSX_DIR/sicherung"; ZIEL="${EDUKSX_SICHERUNG%/}" ;;
+    esac
+    export EDUKSX_SCHEMA EDUKSX_SICHERUNG_ORDNER
+    if [ -n "${HTTPS_PROXY:-}" ]; then export https_proxy="$HTTPS_PROXY"; fi
+    EDUKSX_STAND="$(cat "$EDUKSX_DIR"/caddy/*.caddy "$EDUKSX_DIR"/caddy/system.auth 2>/dev/null | cksum | cut -d ' ' -f 1)"
+    export EDUKSX_STAND
+}
+
+module() { printf '%s\n' "$EDUKSX_MODULE" | tr ',' ' '; }
+modul_feld() { # schluessel nummer – Feld aus module.liste (2 Name, 3 Untertitel, 4 Geheimnisse)
+    awk -F '|' -v s="$1" -v n="$2" '$1 == s { print $n }' "$EDUKSX_PAKET/module.liste"
+}
+modul_bekannt() { [ -n "$(modul_feld "$1" 2)" ]; }
+modul_an() { case " $(module) " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+modul_dienste() { module | sed 's/[^ ][^ ]*/& &-worker &-scheduler/g'; }
+
+dc() { # docker compose mit den Bausteinen der eingeschalteten Module
+    if [ "$EDUKSX_SCHEMA" = "http://" ]; then eingang=proxy; else eingang=direkt; fi
+    bausteine="-f $EDUKSX_PAKET/compose.yaml -f $EDUKSX_PAKET/compose.$eingang.yaml"
+    # Eigener Name: Schleifen über $m rufen dc auf, und POSIX-Shell kennt keine lokalen Variablen
+    for baustein in $(module); do bausteine="$bausteine -f $EDUKSX_PAKET/module/$baustein.yaml"; done
+    # shellcheck disable=SC2086  # Liste von Optionen; der Installer lässt keine Leerzeichen im Ordner zu
+    docker compose --project-directory "$EDUKSX_DIR" --env-file /dev/null $bausteine "$@"
+}
+
+alleine() { # Nur ein Vorgang zur gleichen Zeit, auch zwischen Server und Container
+    exec 9> "$EDUKSX_DIR/.sperre"
+    versuche=0
+    until flock -n 9; do
+        [ "${1:-}" = still ] && exit 0
+        # Der minütliche Takt hält die Sperre nur kurz, eine Sicherung oder ein Update länger
+        versuche=$((versuche + 1))
+        [ "$versuche" -lt 60 ] || break
+        sleep 1
+    done
+    if [ "$versuche" -ge 60 ]; then
+        fehler "Es läuft gerade ein anderer Vorgang (Sicherung oder Update). Bitte später nochmals versuchen."
+    fi
+}
+
+# --- Einrichten ------------------------------------------------------------------------------------------------------
+
+zufall() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+
+geheimnis() { # datei präfix – nur anlegen, wenn es fehlt
+    [ -s "$1" ] || printf '%s%s' "$2" "$(zufall)" > "$1"
+}
+
+ordner_anlegen() {
+    mkdir -p "$EDUKSX_DIR/caddy" "$EDUKSX_DIR/data/caddy" "$EDUKSX_DIR/data/restic-cache" "$EDUKSX_DIR/einstellungen" \
+        "$EDUKSX_DIR/eingang" "$EDUKSX_DIR/loeschregister" "$EDUKSX_DIR/secrets" "$STATUS" "$EDUKSX_SICHERUNG_ORDNER"
+    geheimnis "$EDUKSX_DIR/secrets/restic_password" ""
+    for m in $(module); do
+        mkdir -p "$EDUKSX_DIR/data/$m" "$EDUKSX_DIR/loeschregister/$m" "$EDUKSX_DIR/secrets/$m"
+        for g in $(modul_feld "$m" 4); do
+            # Laravel kennzeichnet seine Schlüssel mit «base64:», das Löschregister des Core nicht
+            case "$g" in erasure_key) vor="" ;; *) vor="base64:" ;; esac
+            geheimnis "$EDUKSX_DIR/secrets/$m/$g" "$vor"
+        done
+        # Die Module laufen als www-data (33)
+        chown 33:33 "$EDUKSX_DIR/data/$m" "$EDUKSX_DIR/loeschregister/$m"
+        chown -R 33:33 "$EDUKSX_DIR/secrets/$m"
+        chmod 500 "$EDUKSX_DIR/secrets/$m"
+        chmod 400 "$EDUKSX_DIR/secrets/$m"/*
+    done
+}
+
+einstellungen_anlegen() {
+    alle="$EDUKSX_DIR/einstellungen/alle.env"
+    if [ ! -f "$alle" ]; then
+        cat > "$alle" <<TEXT
+# Gilt für alle Module. Nach einer Änderung: eduksx start
+APP_TIMEZONE=Europe/Zurich
+# E-Mail-Versand. Bis er eingerichtet ist, schlagen Mails fehl; sie landen nie im Protokoll.
+MAIL_MAILER=smtp
+#MAIL_SCHEME=smtps
+#MAIL_HOST=smtp.schule.example
+#MAIL_PORT=465
+#MAIL_USERNAME=
+#MAIL_PASSWORD=
+#MAIL_FROM_ADDRESS=noreply@schule.example
+TEXT
+        if [ -n "${HTTPS_PROXY:-}" ]; then printf 'HTTPS_PROXY=%s\n' "$HTTPS_PROXY" >> "$alle"; fi
+    fi
+    for m in $(module); do
+        datei="$EDUKSX_DIR/einstellungen/$m.env"
+        [ -f "$datei" ] || printf '# Nur für %s. Nach einer Änderung: eduksx start\n' "$(modul_feld "$m" 2)" > "$datei"
+    done
+    # Die Registry braucht eine eigene Kennung der Organisation (Registry, docs/BETRIEB-SCHULE.md §3)
+    if modul_an registry && ! grep -q '^EDUKSX_ORGANIZATION_ID=' "$EDUKSX_DIR/einstellungen/registry.env"; then
+        printf 'EDUKSX_ORGANIZATION_ID=%s\n' "$(cat /proc/sys/kernel/random/uuid)" >> "$EDUKSX_DIR/einstellungen/registry.env"
+    fi
+}
+
+adressen_schreiben() { # Eingang und Startseite nach den eingeschalteten Modulen
+    : > "$EDUKSX_DIR/caddy/module.caddy.neu"
+    : > "$EDUKSX_DIR/caddy/zustand.caddy.neu"
+    liste=""
+    for m in $(module); do
+        printf '%s%s.%s {\n\timport modul %s\n}\n' "$EDUKSX_SCHEMA" "$m" "$EDUKSX_DOMAIN" "$m" >> "$EDUKSX_DIR/caddy/module.caddy.neu"
+        printf 'import zustand %s\n' "$m" >> "$EDUKSX_DIR/caddy/zustand.caddy.neu"
+        liste="$liste${liste:+,}{\"schluessel\":\"$m\",\"name\":\"$(modul_feld "$m" 2)\",\"untertitel\":\"$(modul_feld "$m" 3)\"}"
+    done
+    mv "$EDUKSX_DIR/caddy/module.caddy.neu" "$EDUKSX_DIR/caddy/module.caddy"
+    mv "$EDUKSX_DIR/caddy/zustand.caddy.neu" "$EDUKSX_DIR/caddy/zustand.caddy"
+    printf '{"version":"%s","stufe":"%s","datenschutz":"%s","rechtliches":"%s","module":[%s]}\n' "$EDUKSX_VERSION" "$SUITE_STUFE" \
+        "${EDUKSX_DATENSCHUTZ_URL:-}" "${EDUKSX_RECHTLICHES_URL:-}" "$liste" > "$STATUS/module.json"
+}
+
+system_passwort() { # Zugang zur Seite «System»; das Passwort steht nur auf dem Wiederherstellungsblatt
+    [ -s "$EDUKSX_DIR/caddy/system.auth" ] && return 0
+    geheimnis "$EDUKSX_DIR/secrets/system_password" ""
+    hash="$(printf '%s\n' "$(cat "$EDUKSX_DIR/secrets/system_password")" | docker run --rm -i "$CADDY_IMAGE" caddy hash-password)"
+    [ -n "$hash" ] || fehler "Passwort für die Seite «System» nicht erzeugt."
+    printf 'system %s\n' "$hash" > "$EDUKSX_DIR/caddy/system.auth"
+}
+
+images_holen() {
+    if [ -f "$EDUKSX_PAKET/images.tar" ]; then
+        sagen "Images aus dem Paket laden …"
+        docker load --quiet --input "$EDUKSX_PAKET/images.tar" > /dev/null
+        rm -f "$EDUKSX_PAKET/images.tar"
+    elif [ "${EDUKSX_OHNE_PULL:-}" != 1 ] && grep -q '@sha256:' "$EDUKSX_PAKET/suite.env"; then
+        # Images aus einem Offline-Paket tragen lokale Namen ohne Digest und lassen sich nicht holen
+        sagen "Images holen …"
+        dc --profile werkzeug pull --quiet
+    fi
+}
+
+# --- Betrieb ---------------------------------------------------------------------------------------------------------
+
+gesundheit() { # modul – Antwort von /health; Fehler bei 503 oder ohne Antwort
+    # shellcheck disable=SC2016  # PHP-Variablen
+    dc exec -T "$1" php -r '$a = @file_get_contents("http://127.0.0.1/health"); echo (string) $a; exit($a === false ? 1 : 0);' 2>/dev/null < /dev/null
+}
+
+warten() { # auf alle Module, je höchstens EDUKSX_WARTEZEIT Sekunden
+    for m in $(module); do
+        versuche=0
+        until gesundheit "$m" > /dev/null; do
+            versuche=$((versuche + 1))
+            if [ "$((versuche * 3))" -ge "${EDUKSX_WARTEZEIT:-300}" ]; then
+                sagen "✗ $(modul_feld "$m" 2) antwortet nicht (/health)." >&2
+                return 1
+            fi
+            sleep 3
+        done
+        sagen "✓ $(modul_feld "$m" 2) läuft"
+    done
+}
+
+starten() {
+    # Im Container «dienst»: sich selbst nicht ersetzen, sonst bricht der Vorgang mittendrin ab
+    if [ -n "${EDUKSX_IM_DIENST:-}" ]; then
+        # shellcheck disable=SC2046  # Liste von Diensten
+        dc up -d --quiet-pull caddy $(modul_dienste) < /dev/null
+    else
+        dc up -d --quiet-pull --remove-orphans < /dev/null
+    fi
+}
+
+stand_schreiben() { # Zustand für die Seite «System», ohne Personendaten
+    liste=""
+    for m in $(module); do
+        if antwort="$(gesundheit "$m")"; then
+            zustand="$(printf '%s' "$antwort" | sed -n 's/^{"status":"\([a-z]*\)".*/\1/p')"
+        else
+            zustand=fail
+        fi
+        version="$(printf '%s' "$antwort" | sed -n 's/.*"version":"\([0-9A-Za-z.+-]*\)".*/\1/p')"
+        liste="$liste${liste:+,}{\"schluessel\":\"$m\",\"name\":\"$(modul_feld "$m" 2)\",\"version\":\"$version\",\"zustand\":\"${zustand:-fail}\"}"
+    done
+    frei="$(df -Pk "$EDUKSX_DIR" | awk 'NR == 2 { print int($4 / 1048576) }')"
+    printf '{"am":"%s","version":"%s","frei_gb":%s,"updates":"%s","module":[%s],"sicherung":%s,"test":%s,"update":%s}\n' \
+        "$(jetzt)" "$EDUKSX_VERSION" "$frei" "${EDUKSX_UPDATES:-korrekturen}" "$liste" \
+        "$(cat "$STATUS/sicherung.json" 2>/dev/null || echo null)" \
+        "$(cat "$STATUS/test.json" 2>/dev/null || echo null)" \
+        "$(cat "$STATUS/update.json" 2>/dev/null || echo null)" > "$STATUS/stand.json.neu"
+    mv "$STATUS/stand.json.neu" "$STATUS/stand.json"
+}
+
+ergebnis() { # datei ergebnis meldung [von nach] – letzter Stand und Protokoll
+    printf '{"am":"%s","ergebnis":"%s","meldung":"%s","von":"%s","nach":"%s"}\n' "$(jetzt)" "$2" "$3" "${4:-}" "${5:-}" \
+        > "$STATUS/$1.json"
+    sed "s/^{/{\"vorgang\":\"$1\",/" "$STATUS/$1.json" >> "$STATUS/protokoll.jsonl"
+}
+
+# --- Sicherung -------------------------------------------------------------------------------------------------------
+
+restic() { # daten|loeschregister argumente …
+    bereich="$1"
+    shift
+    dc --profile werkzeug run --rm -T restic -r "$ZIEL/$bereich" "$@" < /dev/null
+}
+
+ablage_bereit() { # restic-Ablage anlegen, aber nur wenn es sie wirklich noch nicht gibt (Rückgabewert 10)
+    code=0
+    restic "$1" cat config > /dev/null 2>&1 || code=$?
+    case "$code" in
+        0) ;;
+        10) restic "$1" init > /dev/null || return 1 ;;
+        12) sagen "✗ Der Schlüssel passt nicht zur bestehenden Sicherung in $EDUKSX_SICHERUNG." >&2; return 1 ;;
+        *) sagen "✗ Das Ziel der Sicherung $EDUKSX_SICHERUNG ist nicht erreichbar." >&2; return 1 ;;
+    esac
+}
+
+datenbank_kopieren() { # modul – stimmige Kopie neben der laufenden Datenbank
+    dc run --rm -T --no-deps --user www-data --entrypoint php "$1" < "$EDUKSX_PAKET/sicherung.php"
+}
+
+register_vorhanden() { [ -n "$(find "$EDUKSX_DIR/loeschregister" -type f 2>/dev/null | head -n 1)" ]; }
+
+sichern() { # kennzeichen
+    for m in $(module); do
+        datenbank_kopieren "$m" || return 1
+    done
+    ablage_bereit daten || return 1
+    # Ohne laufende Datenbank (dafür die Kopie), Zwischenspeicher und den Schlüssel der Sicherung selbst
+    restic daten backup --quiet --host eduksx --tag "$1" \
+        --exclude '/suite/data/*/app/database' --exclude '/suite/data/*/app/backups' --exclude '/suite/data/*/framework' \
+        --exclude /suite/data/caddy --exclude /suite/data/restic-cache --exclude /suite/secrets/restic_password \
+        /suite/data /suite/secrets /suite/einstellungen /suite/.env || return 1
+    restic daten forget --quiet --host eduksx --keep-within "${EDUKSX_SICHERUNG_TAGE:-30}d" --prune || return 1
+    # Löschregister: eigene Ablage, länger aufbewahrt, nie zusammen mit den Daten zurückgespielt (Selbst-Hosting §4.3a)
+    if register_vorhanden; then
+        ablage_bereit loeschregister || return 1
+        restic loeschregister backup --quiet --host eduksx /suite/loeschregister || return 1
+        restic loeschregister forget --quiet --host eduksx --keep-daily 30 --keep-monthly 13 --prune || return 1
+    fi
+}
+
+sichern_mit_meldung() {
+    if sichern "$1"; then
+        ergebnis sicherung ok "Sicherung erstellt"
+        sagen "✓ Sicherung erstellt ($EDUKSX_SICHERUNG)"
+    else
+        ergebnis sicherung fehler "Sicherung fehlgeschlagen"
+        sagen "✗ Sicherung fehlgeschlagen" >&2
+        return 1
+    fi
+}
+
+holen_aus_sicherung() { # stand kennzeichen – nach $EDUKSX_DIR/zurueck holen
+    rm -rf "$EDUKSX_DIR/zurueck"
+    if [ -n "$2" ]; then set -- "$1" --tag "$2"; else set -- "$1"; fi
+    restic daten restore "$@" --quiet --target /suite/zurueck
+}
+
+sicherung_testen() { # neuesten Stand zurückholen und jede Datenbank prüfen, ohne die laufenden Daten zu berühren
+    gut=1
+    holen_aus_sicherung latest "" || gut=0
+    for m in $(module); do
+        [ "$gut" = 1 ] || break
+        # shellcheck disable=SC2016  # PHP-Variablen
+        dc run --rm -T --no-deps --entrypoint php -v "$EDUKSX_DIR/zurueck/suite/data/$m/app/suite:/pruefung" "$m" \
+            -r 'exit((new PDO("sqlite:/pruefung/datenbank.sqlite"))->query("pragma integrity_check")->fetchColumn() === "ok" ? 0 : 1);' \
+            < /dev/null || gut=0
+    done
+    rm -rf "$EDUKSX_DIR/zurueck"
+    if [ "$gut" = 1 ]; then
+        ergebnis test ok "Wiederherstellung geprüft"
+        sagen "✓ Sicherung lässt sich zurückspielen"
+    else
+        ergebnis test fehler "Wiederherstellungstest fehlgeschlagen"
+        sagen "✗ Wiederherstellungstest fehlgeschlagen" >&2
+        return 1
+    fi
+}
+
+# Das Löschregister dieses Servers ist immer das neueste und bleibt. Nur auf einem neuen Server gehört es zu einem anderen
+# Schlüssel als die Sicherung; dann gilt das Register aus der Sicherung.
+gleiches_register() { # modul
+    cmp -s "$EDUKSX_DIR/secrets/$1/erasure_key" "$EDUKSX_DIR/zurueck/suite/secrets/$1/erasure_key"
+}
+register_holen() {
+    noetig=0
+    for m in $(module); do gleiches_register "$m" || noetig=1; done
+    [ "$noetig" = 1 ] || return 0
+    code=0
+    restic loeschregister cat config > /dev/null 2>&1 || code=$?
+    [ "$code" != 10 ] || return 0
+    restic loeschregister restore latest --quiet --target /suite/zurueck/register
+}
+
+daten_zurueck() { # stand kennzeichen – Module sind angehalten; ersetzt Daten und Schlüssel der Module
+    holen_aus_sicherung "$1" "$2" || return 1
+    quelle="$EDUKSX_DIR/zurueck/suite"
+    for m in $(module); do
+        [ -f "$quelle/data/$m/app/suite/datenbank.sqlite" ] || { sagen "✗ $m fehlt in dieser Sicherung." >&2; return 1; }
+    done
+    register_holen || return 1
+    for m in $(module); do
+        # /var/www/html/storage im Container ist data/<modul> auf dem Server
+        if ! gleiches_register "$m"; then
+            rm -rf "$EDUKSX_DIR/loeschregister/$m"
+            mkdir -p "$EDUKSX_DIR/loeschregister/$m"
+            register="$EDUKSX_DIR/zurueck/register/suite/loeschregister/$m"
+            if [ -d "$register" ]; then cp -a "$register/." "$EDUKSX_DIR/loeschregister/$m/"; fi
+            chown 33:33 "$EDUKSX_DIR/loeschregister/$m"
+        fi
+        name="$(cat "$quelle/data/$m/app/suite/datenbank.name")"
+        ziel="$quelle/data/$m/${name#/var/www/html/storage/}"
+        mkdir -p "$(dirname "$ziel")"
+        cp "$quelle/data/$m/app/suite/datenbank.sqlite" "$ziel"
+        rm -rf "$EDUKSX_DIR/data/$m.alt"
+        mv "$EDUKSX_DIR/data/$m" "$EDUKSX_DIR/data/$m.alt"
+        mv "$quelle/data/$m" "$EDUKSX_DIR/data/$m"
+        chown -R 33:33 "$EDUKSX_DIR/data/$m"
+        rm -rf "$EDUKSX_DIR/secrets/$m"
+        mv "$quelle/secrets/$m" "$EDUKSX_DIR/secrets/$m"
+        cp "$quelle/einstellungen/$m.env" "$EDUKSX_DIR/einstellungen/$m.env"
+    done
+    rm -rf "$EDUKSX_DIR/zurueck"
+}
+
+
+register_befehl() { # einrichten|anwenden
+    for m in $(module); do
+        dc exec -T -u www-data "$m" php artisan eduksx:loeschregister "--$1" --no-ansi < /dev/null || return 1
+    done
+}
+
+wiederherstellen() { # stand
+    sagen "Module anhalten …"
+    # shellcheck disable=SC2046  # Liste von Diensten
+    dc stop $(modul_dienste)
+    if ! daten_zurueck "$1" ""; then
+        starten || true
+        fehler "Wiederherstellung nicht möglich, die bisherigen Daten sind unverändert."
+    fi
+    adressen_schreiben
+    laden
+    starten
+    warten || fehler "Nach der Wiederherstellung startet ein Modul nicht. Bisherige Daten: $EDUKSX_DIR/data/<modul>.alt"
+    # Seit der Sicherung gelöschte Personendaten erneut löschen
+    { register_befehl einrichten && register_befehl anwenden; } || fehler "Löschregister nicht angewendet. Module bitte nicht freigeben, bis das geklärt ist."
+    for m in $(module); do rm -rf "$EDUKSX_DIR/data/$m.alt"; done
+    ergebnis wiederherstellung ok "Aus der Sicherung wiederhergestellt"
+}
+
+# --- Updates ---------------------------------------------------------------------------------------------------------
+
+vergleich() { # a b – gibt -1, 0 oder 1 aus; Versionen JJJJ.MM.N
+    awk -v a="${1%%-*}" -v b="${2%%-*}" 'BEGIN {
+        split(a, x, "."); split(b, y, ".")
+        for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) { print (x[i] + 0 > y[i] + 0) ? 1 : -1; exit }
+        print 0 }'
+}
+reihe() { printf '%s' "${1%.*}"; } # 2026.11.3 → 2026.11: Innerhalb der Reihe gibt es nur Korrekturen
+
+herunterladen() { # adresse ziel
+    if command -v curl > /dev/null; then curl -fsSL "$1" -o "$2"; else wget -q "$1" -O "$2"; fi
+}
+
+neueste_korrektur() { # höchste veröffentlichte Version derselben Reihe, leer wenn es keine neuere gibt
+    herunterladen "https://api.github.com/repos/$EDUKSX_QUELLE/releases?per_page=50" "$EDUKSX_DIR/eingang/versionen.json" || return 1
+    beste="$EDUKSX_VERSION"
+    for v in $(tr ',' '\n' < "$EDUKSX_DIR/eingang/versionen.json" | sed -n 's/.*"tag_name": *"v\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p'); do
+        if [ "$(reihe "$v")" = "$(reihe "$EDUKSX_VERSION")" ] && [ "$(vergleich "$v" "$beste")" = 1 ]; then beste="$v"; fi
+    done
+    [ "$beste" = "$EDUKSX_VERSION" ] || printf '%s' "$beste"
+}
+
+paket_holen() { # version – Paket, Prüfsumme und Signatur von GitHub nach eingang/, gibt den Pfad aus
+    name="eduksx-suite-$1.tar.gz"
+    for endung in "" .sha256 .sigstore.json; do
+        herunterladen "https://github.com/$EDUKSX_QUELLE/releases/download/v$1/$name$endung" "$EDUKSX_DIR/eingang/$name$endung" \
+            || return 1
+    done
+    printf '%s' "$EDUKSX_DIR/eingang/$name"
+}
+
+paket_pruefen() { # datei ohne_signatur(1|) – Prüfsumme immer, Signatur ausser auf ausdrücklichen Wunsch
+    [ -f "$1.sha256" ] || fehler "Prüfsumme $1.sha256 fehlt."
+    [ "$(cut -d ' ' -f 1 < "$1.sha256")" = "$(sha256sum "$1" | cut -d ' ' -f 1)" ] || fehler "Prüfsumme stimmt nicht: Paket beschädigt oder verändert."
+    [ "$2" = 1 ] && return 0
+    [ -f "$1.sigstore.json" ] || fehler "Signatur $1.sigstore.json fehlt. Unsignierte Pakete werden abgelehnt."
+    [ "$(dirname "$1")" = "$EDUKSX_DIR/eingang" ] || cp "$1" "$1.sigstore.json" "$EDUKSX_DIR/eingang/"
+    datei="$(basename "$1")"
+    dc --profile werkzeug run --rm -T cosign verify-blob "/eingang/$datei" --bundle "/eingang/$datei.sigstore.json" \
+        --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+        --certificate-identity-regexp "${EDUKSX_SIGNATUR:-^https://github\.com/$EDUKSX_QUELLE/\.github/workflows/probe\.yml@refs/heads/main$}" \
+        < /dev/null > /dev/null || fehler "Signatur ungültig: Das Paket stammt nicht von EduKSX. Es wird nicht installiert."
+}
+
+paket_auspacken() { # datei – nach versionen/<version>, gibt die Version aus
+    rm -rf "$EDUKSX_DIR/eingang/neu"
+    mkdir -p "$EDUKSX_DIR/eingang/neu" "$EDUKSX_DIR/versionen"
+    tar -xzf "$1" -C "$EDUKSX_DIR/eingang/neu"
+    neu="$(cat "$EDUKSX_DIR/eingang/neu/eduksx-suite/VERSION")"
+    printf '%s' "$neu" | grep -Eq '^[0-9]{4}\.[0-9]{1,2}\.[0-9]+(-[a-z]+\.[0-9]+)?$' || fehler "Im Paket steht keine gültige Version."
+    rm -rf "$EDUKSX_DIR/versionen/$neu"
+    mv "$EDUKSX_DIR/eingang/neu/eduksx-suite" "$EDUKSX_DIR/versionen/$neu"
+    rm -rf "$EDUKSX_DIR/eingang/neu"
+    printf '%s' "$neu"
+}
+
+umschalten() { # version
+    setzen EDUKSX_VERSION "$1"
+    laden "$1"
+    adressen_schreiben
+    laden "$1"
+}
+
+aktualisieren() { # datei ohne_signatur
+    alt="$EDUKSX_VERSION"
+    paket_pruefen "$1" "$2"
+    # Vor dem Auspacken prüfen: Die laufende Version darf nie überschrieben werden
+    neu="$(tar -xzOf "$1" eduksx-suite/VERSION)"
+    [ "$(vergleich "$neu" "$alt")" = 1 ] || fehler "Version $neu ist nicht neuer als die laufende $alt."
+    neu="$(paket_auspacken "$1")"
+    laden "$neu"
+    for m in $(module); do modul_bekannt "$m" || { rm -rf "$EDUKSX_PAKET"; fehler "Version $neu enthält das Modul $m nicht mehr."; }; done
+    ordner_anlegen
+    images_holen || fehler "Images der Version $neu nicht ladbar. Es läuft weiter $alt."
+    laden "$alt"
+
+    sagen "Update von $alt auf $neu: Module anhalten und sichern …"
+    kennzeichen="vor-update-$neu-$(date +%s)"
+    # shellcheck disable=SC2046  # Liste von Diensten
+    dc stop $(modul_dienste)
+    if ! sichern "$kennzeichen"; then
+        starten
+        ergebnis update fehler "Sicherung vor dem Update fehlgeschlagen, nichts geändert" "$alt" "$neu"
+        fehler "Sicherung vor dem Update fehlgeschlagen. Es läuft weiter $alt."
+    fi
+    umschalten "$neu"
+    if starten && warten; then
+        # Vorletzte Versionen entfernen, die letzte bleibt für den Notfall
+        for v in "$EDUKSX_DIR"/versionen/*; do
+            case "${v##*/}" in "$neu"|"$alt") ;; *) rm -rf "$v" ;; esac
+        done
+        ergebnis update ok "Aktualisiert" "$alt" "$neu"
+        sagen "✓ EduKSX-Suite $neu läuft"
+        return 0
+    fi
+
+    sagen "Prüfung fehlgeschlagen, zurück auf $alt …" >&2
+    # shellcheck disable=SC2046  # Liste von Diensten
+    dc stop $(modul_dienste) || true
+    umschalten "$alt"
+    if daten_zurueck latest "$kennzeichen" && starten && warten && register_befehl anwenden; then
+        for m in $(module); do rm -rf "$EDUKSX_DIR/data/$m.alt"; done
+        rm -rf "$EDUKSX_DIR/versionen/$neu"
+        ergebnis update zurueck "Update fehlgeschlagen, vorheriger Stand läuft wieder" "$alt" "$neu"
+        fehler "Update auf $neu fehlgeschlagen. Es läuft wieder $alt mit den Daten von vor dem Update."
+    fi
+    ergebnis update fehler "Rücksprung fehlgeschlagen, bitte von Hand prüfen" "$alt" "$neu"
+    fehler "Auch $alt startet nicht. Bitte «eduksx logs» prüfen."
+}
+
+# --- Takt des Containers «dienst» ------------------------------------------------------------------------------------
+
+einmal_am_tag() { # name – wahr beim ersten Aufruf des Tages
+    [ "$(cat "$STATUS/.$1" 2>/dev/null)" != "$(date +%F)" ] || return 1
+    date +%F > "$STATUS/.$1"
+}
+
+takt() {
+    # Schweizer Zeit ohne Zeitzonen-Daten im Image: Wechsel am letzten Sonntag im März und Oktober
+    export TZ='CET-1CEST,M3.5.0,M10.5.0/3'
+    stand_schreiben
+    stunde="$(date +%H)"
+    if [ "$stunde" = "${EDUKSX_SICHERUNG_STUNDE:-02}" ] && einmal_am_tag sicherung; then
+        sichern_mit_meldung taeglich || true
+        if [ "$(date +%d)" = 01 ]; then sicherung_testen || true; fi
+        stand_schreiben
+    fi
+    if [ "${EDUKSX_UPDATES:-korrekturen}" = korrekturen ] && [ "$stunde" = "${EDUKSX_ZEITFENSTER:-03}" ] && einmal_am_tag update; then
+        ziel="$(neueste_korrektur)" || { sagen "Neue Versionen nicht abrufbar." >&2; return 0; }
+        if [ -n "$ziel" ]; then
+            datei="$(paket_holen "$ziel")" || { sagen "Paket $ziel nicht ladbar." >&2; return 0; }
+            aktualisieren "$datei" ""
+        fi
+    fi
+}
+
+# --- Befehle ---------------------------------------------------------------------------------------------------------
+
+konto_anlegen() { # modul e-mail – das Einmalpasswort steht nur in der Datei, nie auf dem Bildschirm oder im Protokoll
+    datei="$EDUKSX_DIR/einmalpasswort-$1.txt"
+    [ ! -e "$datei" ] || fehler "$datei gibt es schon. Nach der ersten Anmeldung löschen, danach nochmals versuchen."
+    case "$1" in
+        glossary)
+            passwort="$(zufall | tr -d '/+=' | cut -c 1-24)"
+            # Über die Standardeingabe: Der Aufruf von Docker steht länger in der Prozessliste als der Befehl im Container
+            # shellcheck disable=SC2016  # Shell-Variablen im Container
+            printf '%s\n' "$passwort" | dc exec -T -u www-data glossary sh -c \
+                'read -r p; php artisan glossary:admin "$1" --name=Administration --password="$p" --no-interaction --no-ansi' sh "$2" > "$EDUKSX_DIR/.konto" 2>&1 \
+                || { cat "$EDUKSX_DIR/.konto" >&2; rm -f "$EDUKSX_DIR/.konto"; fehler "Konto nicht angelegt."; }
+            ;;
+        registry)
+            dc exec -T -u www-data registry php artisan registry:konto-anlegen "$2" --rolle=admin --no-ansi > "$EDUKSX_DIR/.konto" 2>&1 < /dev/null \
+                || { cat "$EDUKSX_DIR/.konto" >&2; rm -f "$EDUKSX_DIR/.konto"; fehler "Konto nicht angelegt."; }
+            passwort="$(sed -n 's/^Einmaliges Passwort[^:]*: //p' "$EDUKSX_DIR/.konto")"
+            ;;
+        *) fehler "Für $1 ist kein Befehl hinterlegt." ;;
+    esac
+    rm -f "$EDUKSX_DIR/.konto"
+    [ -n "$passwort" ] || fehler "Konto angelegt, aber kein Einmalpasswort erhalten."
+    cat > "$datei" <<TEXT
+$(modul_feld "$1" 2)
+Adresse         $EDUKSX_APP_SCHEMA$1.$EDUKSX_DOMAIN$EDUKSX_APP_PORT
+E-Mail          $2
+Einmalpasswort  $passwort
+
+Anmelden, das Passwort sofort ändern und diese Datei löschen.
+TEXT
+    sagen "✓ Konto für $2 angelegt. Einmalpasswort: $datei"
+}
+
+blatt() {
+    cat <<TEXT
+WIEDERHERSTELLUNGSBLATT EduKSX-Suite                                $(date +%d.%m.%Y)
+Ausdrucken oder in den Tresor legen, danach nicht auf dem Server speichern.
+Ohne den Schlüssel der Sicherung lassen sich die Daten nicht wiederherstellen.
+
+Adresse                 $EDUKSX_DOMAIN
+Module                  $EDUKSX_MODULE
+Version                 $EDUKSX_VERSION
+Ziel der Sicherung      $EDUKSX_SICHERUNG
+Schlüssel der Sicherung $(cat "$EDUKSX_DIR/secrets/restic_password")
+Seite «System»          Benutzer system, Passwort $(cat "$EDUKSX_DIR/secrets/system_password")
+TEXT
+    for m in $(module); do
+        for g in $(modul_feld "$m" 4); do printf '%-24s%s\n' "$m $g" "$(cat "$EDUKSX_DIR/secrets/$m/$g")"; done
+    done
+}
+
+hilfe() {
+    cat <<'TEXT'
+eduksx – EduKSX-Suite verwalten
+
+  eduksx status                    Module, Versionen, Sicherung und Update anzeigen
+  eduksx start | stop              alle Module starten (auch nach geänderten Einstellungen) oder anhalten
+  eduksx admin <modul> [e-mail]    erstes Administratorkonto anlegen, Einmalpasswort in eine Datei schreiben
+  eduksx modul ein|aus <modul>     Modul dazuschalten oder ausschalten (Daten bleiben erhalten)
+  eduksx sichern                   jetzt sichern
+  eduksx sicherungen               vorhandene Sicherungen anzeigen
+  eduksx sicherung-testen          neueste Sicherung probeweise zurückholen und prüfen
+  eduksx wiederherstellen [stand]  Daten aus der Sicherung zurückspielen (Vorgabe: neueste)
+  eduksx update [version|datei]    aktualisieren; ohne Angabe auf die neueste Korrektur
+  eduksx logs [dienst]             Protokolle anzeigen
+  eduksx blatt                     Wiederherstellungsblatt anzeigen (enthält alle Schlüssel)
+
+Optionen: --ja (ohne Rückfrage), --ohne-signatur (nur für selbst gebaute Pakete)
+TEXT
+}
+
+bestaetigen() { # text
+    [ "$JA" = 1 ] && return 0
+    printf '%s (j/n) ' "$1"
+    read -r antwort || antwort=n
+    case "$antwort" in j|J|ja|Ja) ;; *) fehler "Abgebrochen, nichts geändert." ;; esac
+}
+
+JA=0
+OHNE_SIGNATUR=""
+BEFEHL=""
+A1=""
+A2=""
+for a in "$@"; do
+    case "$a" in
+        --ja) JA=1 ;;
+        --ohne-signatur) OHNE_SIGNATUR=1 ;;
+        --*) fehler "Unbekannte Option $a (eduksx hilfe)." ;;
+        *) if [ -z "$BEFEHL" ]; then BEFEHL="$a"; elif [ -z "$A1" ]; then A1="$a"; else A2="$a"; fi ;;
+    esac
+done
+
+case "$BEFEHL" in ''|hilfe) hilfe; exit 0 ;; esac
+[ "$(id -u)" = 0 ] || fehler "Bitte als root ausführen: sudo eduksx $BEFEHL"
+laden
+
+case "$BEFEHL" in
+    einrichten) # vom Installer; darf beliebig oft laufen
+        alleine
+        for m in $(module); do modul_bekannt "$m" || fehler "Modul «$m» gibt es in dieser Version nicht."; done
+        ordner_anlegen
+        einstellungen_anlegen
+        images_holen
+        system_passwort
+        adressen_schreiben
+        laden
+        starten
+        warten || fehler "Ein Modul startet nicht. Mehr dazu: eduksx logs"
+        register_befehl einrichten > /dev/null || fehler "Löschregister nicht eingerichtet."
+        stand_schreiben
+        ;;
+    start)
+        alleine
+        adressen_schreiben
+        laden
+        starten
+        warten
+        stand_schreiben
+        ;;
+    stop) alleine; dc stop ;;
+    status)
+        stand_schreiben
+        sagen "EduKSX-Suite $EDUKSX_VERSION · $EDUKSX_APP_SCHEMA$EDUKSX_DOMAIN$EDUKSX_APP_PORT"
+        tr '{' '\n' < "$STATUS/stand.json" | sed -n 's/^"schluessel":"[^"]*","name":"\([^"]*\)","version":"\([^"]*\)","zustand":"\([^"]*\)".*/\1|\2|\3/p' \
+            | while IFS='|' read -r name version zustand; do
+                case "$zustand" in ok) zustand="läuft" ;; degraded) zustand="läuft eingeschränkt" ;; *) zustand="läuft nicht" ;; esac
+                printf '  %-18s %-16s %s\n' "$name" "${version:--}" "$zustand"
+            done
+        for v in sicherung test wiederherstellung update; do
+            [ -f "$STATUS/$v.json" ] || continue
+            sed "s/^{\"am\":\"\([^\"]*\)\",\"ergebnis\":\"[^\"]*\",\"meldung\":\"\([^\"]*\)\".*/  $v$TAB\1$TAB\2/" "$STATUS/$v.json"
+        done
+        ;;
+    admin)
+        modul_an "$A1" || fehler "Welches Modul? Eingeschaltet: $(module)"
+        konto_anlegen "$A1" "${A2:-$EDUKSX_ADMIN_EMAIL}"
+        ;;
+    modul)
+        alleine
+        modul_bekannt "$A2" || fehler "Modul «$A2» gibt es nicht. Verfügbar: $(cut -d '|' -f 1 "$EDUKSX_PAKET/module.liste" | tr '\n' ' ')"
+        case "$A1" in
+            ein) modul_an "$A2" || setzen EDUKSX_MODULE "$EDUKSX_MODULE,$A2" ;;
+            aus)
+                uebrig="$(module | tr ' ' '\n' | grep -vx "$A2" | tr '\n' ',' | sed 's/,$//')"
+                [ -n "$uebrig" ] || fehler "Das letzte Modul lässt sich nicht ausschalten."
+                setzen EDUKSX_MODULE "$uebrig"
+                ;;
+            *) fehler "eduksx modul ein|aus <modul>" ;;
+        esac
+        exec 9>&-
+        exec sh "$EDUKSX_PAKET/eduksx" einrichten
+        ;;
+    sichern) alleine; sichern_mit_meldung von-hand ;;
+    sicherungen) restic daten snapshots --compact ;;
+    sicherung-testen) alleine; sicherung_testen ;;
+    wiederherstellen)
+        alleine
+        bestaetigen "Alle heutigen Daten der Module ($(module)) durch die Sicherung «${A1:-latest}» ersetzen?"
+        wiederherstellen "${A1:-latest}"
+        stand_schreiben
+        sagen "✓ Wiederhergestellt"
+        ;;
+    update)
+        alleine
+        case "$A1" in
+            */*|*.tar.gz) datei="$(cd "$(dirname "$A1")" && pwd)/$(basename "$A1")"; [ -f "$datei" ] || fehler "$A1 gibt es nicht." ;;
+            *)
+                ziel="${A1:-$(neueste_korrektur)}" || fehler "Neue Versionen nicht abrufbar (Internet oder Proxy prüfen)."
+                [ -n "$ziel" ] || { sagen "✓ $EDUKSX_VERSION ist aktuell"; exit 0; }
+                datei="$(paket_holen "$ziel")" || fehler "Version $ziel nicht ladbar."
+                ;;
+        esac
+        bestaetigen "Update mit $(basename "$datei") starten? Die Module sind kurz nicht erreichbar."
+        aktualisieren "$datei" "$OHNE_SIGNATUR"
+        stand_schreiben
+        ;;
+    logs) if [ -n "$A1" ]; then dc logs --tail 200 "$A1"; else dc logs --tail 50; fi ;;
+    blatt) blatt ;;
+    takt) alleine still; takt ;;
+    *) fehler "Unbekannter Befehl «$BEFEHL» (eduksx hilfe)." ;;
+esac

@@ -1,42 +1,34 @@
 # Übergabe an einen neuen Chat – EduKSX-Suite
 
-Stand: **14.11.2026 (00:30)** – Projektstart mit dem Blueprint abgeschlossen; noch kein Release; Meilenstein
-«2026.11.0 – Probe» mit #2–#8 (`triage`).
+Stand: **24.12.2026** – Prototyp des Bundles in PR #18; noch kein Release; Meilenstein «2026.11.0 – Probe».
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe 14.11.2026, 00:30)
+## Start nächster Chat (Übergabe 24.12.2026)
 
-**Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → [PROJEKTSTART.md](PROJEKTSTART.md) →
-EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` und `docs/KONZEPT-LEITSTAND.md` (eingefroren, Änderungen nur über
-`konzept-anpassung` dort) → Muster in EduKSX-Glossary (`docs/KONZEPT-UPDATES.md`, `docs/SELBST-HOSTEN.md`, `docker/`).
-
-**Stand Code und CI**
-- `main` = erster Commit «GitHub-Blueprint angewendet». Noch kein Release; nächstes nur auf ausdrückliche Freigabe.
-- Prüfen: `sh tests/pruefen.sh` (vorläufig: Syntax und shellcheck).
-- Workflow «installer» ist ausgeschaltet, bis #6 den Release-Weg für install.sh und VM-Vorlagen klärt.
+**Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → [KONZEPT-SUITE.md](KONZEPT-SUITE.md) → [FRAGEN.md](FRAGEN.md).
+Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren, Änderungen nur dort).
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status | Inhalt |
-|---|---|---|---|
-| #2 | 2026.11.0 – Probe | `triage` | Compose-Grundgerüst mit Glossary als erstem Modul |
-| #3 | 2026.11.0 – Probe | `triage` | Installer install.sh (arm64 ZU PRÜFEN) |
-| #4 | 2026.11.0 – Probe | `triage` | Update-Dienst (Glossary DEC-027) |
-| #5 | 2026.11.0 – Probe | `triage` | Sicherung mit restic, Wiederherstellung |
-| #6 | 2026.11.0 – Probe | `triage` | VM-Vorlage mit Packer, Release-Weg klären |
-| #7 | 2026.11.0 – Probe | `triage` | CI-Probe auf frischer VM |
-| #8 | 2026.11.0 – Probe | `triage` | Anleitung SELBST-HOSTEN.md |
-
-Alle **nicht umgesetzt** – erst auf Freigabe von Projektverantwortliche:r (`_1 bereit` bzw. Auftrag im Chat).
+| Issue | Status | Inhalt |
+|---|---|---|
+| #2, #3, #4, #5, #7, #8, #14, #15, #16, #17, #23, #24 | Im Test | Prototyp, Konzept, Blueprint 0.16.0 (PR #18) |
+| #6 | Offen (`triage`) | VM-Vorlage; der Release-Weg ist geklärt (Workflow `probe` liefert das Paket) |
+| #10 | Offen (`triage`) | Abgleich mit Architektur 0.4.0, Notfallwege, Meldung an den Leitstand |
+| #19, #20, #21, #22, #25 | Offen (`triage`) | Codex, PostgreSQL, E-Mail bei Fehlern, Löschregister sofort sichern, Modulwechsel in den Modulen (braucht EduKSX-Core #522) |
 
 **Hinweise für die Arbeit**
-- Von Hand bzw. lokal mit eigener gh-Anmeldung offen (Proxy der Claude-Sitzung erlaubt es nicht):
-  `python3 ../my-github-blueprint/.github/blueprint/apply.py --ziel . --nur-github` für Repository-Einstellungen,
-  Rulesets, Actions-Richtlinien, Dependabot, private Sicherheitsmeldungen; dazu die Liste «Von Hand» (Social Preview,
-  Release immutability …).
-- GitHub-Standard-Labels (bug, enhancement …) wurden nicht entfernt (`standard_labels_entfernen = false`, Löschen nur
-  nach Rückfrage).
+- Images der Module liegen auf ghcr.io. In der Claude-Umgebung ist `pkg-containers.githubusercontent.com` gesperrt: `probe.sh echt`
+  läuft darum nur auf GitHub, `betrieb` und `update` auch lokal.
+- `bauen.py` verlangt eine aktuelle `oberflaeche/dist`: `npm --prefix oberflaeche ci && npm --prefix oberflaeche run build`.
+- Dependabot findet `oberflaeche/package.json` noch nicht (my-github-blueprint #241): `@eduksx/ui` und die übrigen Pakete von Hand
+  heben. Bekannte Lücken meldet der Workflow `abhaengigkeiten-pruefen`.
+- `probe.yml` nicht umbenennen: Der Dateiname steht in der Signatur, die Installationen prüfen.
+- In `paket/eduksx` gibt es keine lokalen Variablen (POSIX): Hilfsfunktionen brauchen eigene Namen, nie `$m`.
+- Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt (24.12.2026). Offen ist
+  der erste Lauf des Workflows «Einstellungen anwenden», er geht erst nach dem Merge von PR #18.
+- GitHub schliesst verknüpfte Issues beim Merge: In PRs nur «Refs #n» schreiben, wenn ein Issue bis zum Test offen bleiben soll.
 - Schutzbedarf «vertraulich», Repo aber öffentlich: nur Code, nur erfundene Testdaten.
 
 **Arbeitsregeln** (siehe AGENTS.md)
@@ -46,6 +38,12 @@ Alle **nicht umgesetzt** – erst auf Freigabe von Projektverantwortliche:r (`_1
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 24.12.2026 – Bundle
+
+- Auftrag: Module zu einem Bundle zusammenführen, Konzept und Prototyp selbständig, Fragen sammeln.
+- Blueprint 0.16.0, Konzept, Paket, Installer, Sicherung, Update, Startseite, Workflow `probe`; Issues #14 bis #17 und #19 bis #22.
+- Prüfauftrag: Oberfläche neu mit EduKSX-UI, Einmalpasswort-Datei (#23), Testanwendung auf dem eigenen Rechner (#24), #25.
 
 ### Sitzung 14.11.2026 (00:03–00:30) – Projektstart
 

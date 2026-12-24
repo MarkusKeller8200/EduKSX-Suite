@@ -7,6 +7,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Bundle aus EduKSX-Glossary und EduKSX-Registry: Modulkatalog `suite.toml`, Sperrdatei mit Digests und ein Build, der ein
+  reproduzierbares Paket ergibt (#2, #15).
+- Installer `install.sh`: ein Befehl, mit Rückfragen oder Antwortdatei; prüft Prüfsumme und Signatur (#3).
+- Befehl `eduksx`: Module dazuschalten, sichern, wiederherstellen, aktualisieren, Wiederherstellungsblatt (#4, #5).
+- Sicherung täglich und vor jedem Update mit restic, monatlicher Wiederherstellungstest, eigenes Löschregister (#5).
+- Updates: Korrekturen automatisch, bei einem Fehler zurück auf die vorherige Version und ihre Daten (#4).
+- Startseite mit allen Modulen und Seite «System» aus den Bausteinen von EduKSX-UI, dazu eine Wartungsseite (#16).
+- `eduksx admin` schreibt das Einmalpasswort des ersten Kontos in eine Datei, die nur root lesen darf (#23).
+- Testanwendung auf dem eigenen Rechner: `lokal-testen.bat` bzw. `lokal-testen.sh`, braucht nur Docker (#24).
+- Workflow `probe`: baut, installiert und prüft das Paket mit Attrappen und mit den echten Modulen (#7).
+- Konzept, Anleitung und gesammelte Fragen (#8, #14).
+- Blueprint 0.16.0 (#17).
 - Projektstart mit dem GitHub-Blueprint: Steckbrief `docs/PROJEKTSTART.md` (bestätigt 14.11.2026), Konfiguration
   `.github/blueprint.toml`, Workflows, Vorlagen, Lizenz AGPL-3.0-or-later, `VERSION` 2026.11.0
   (Refs MarkusKeller8200/EduKSX-Architektur#51).

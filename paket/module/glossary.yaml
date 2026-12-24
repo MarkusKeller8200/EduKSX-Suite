@@ -1,0 +1,72 @@
+# EduKSX-Glossary in der Suite: Web, Warteschlange und geplante Aufgaben aus demselben Image (Plattform §6)
+x-umgebung: &umgebung
+    APP_URL: ${EDUKSX_APP_SCHEMA:?}glossary.${EDUKSX_DOMAIN}${EDUKSX_APP_PORT:-}
+    # Ohne HTTPS (nur Testanwendung auf dem eigenen Rechner) nähme der Browser das Cookie sonst nicht an
+    SESSION_SECURE_COOKIE: ${EDUKSX_COOKIE_SICHER:?}
+    APP_STUFE: stabil
+    APP_KEY_FILE: /run/secrets/eduksx/app_key
+    QUEUE_CONNECTION: database
+    # Löschregister ausserhalb von data/: wird nie mit der Datenbank zurückgespielt (Selbst-Hosting §4.3a)
+    EDUKSX_ERASURE_KEY_FILE: /run/secrets/eduksx/erasure_key
+    EDUKSX_ERASURE_PATH: /var/lib/eduksx/register/loeschregister
+    EDUKSX_REST_REGISTER_PATH: /var/lib/eduksx/register/ruheregister
+
+x-modul: &modul
+    image: ${GLOSSARY_IMAGE:?}
+    restart: unless-stopped
+    logging:
+        driver: json-file
+        options:
+            max-size: 10m
+            max-file: '3'
+    env_file:
+        - path: ${EDUKSX_DIR}/einstellungen/alle.env
+          required: false
+        - path: ${EDUKSX_DIR}/einstellungen/glossary.env
+          required: false
+    volumes:
+        - ${EDUKSX_DIR}/data/glossary:/var/www/html/storage
+        - ${EDUKSX_DIR}/loeschregister/glossary:/var/lib/eduksx/register
+        - ${EDUKSX_DIR}/secrets/glossary:/run/secrets/eduksx:ro
+    networks:
+        - glossary
+
+services:
+    # Eigenes Netz je Modul: Nur Caddy erreicht das Modul, die Module sehen einander nicht
+    caddy:
+        networks:
+            - glossary
+
+    glossary:
+        <<: *modul
+        environment:
+            <<: *umgebung
+
+    glossary-worker:
+        <<: *modul
+        user: www-data
+        depends_on:
+            glossary:
+                condition: service_healthy
+        environment:
+            <<: *umgebung
+            GLOSSARY_ROLE: worker
+        command: php artisan queue:work --tries=3 --backoff=60 --max-time=3600
+        healthcheck:
+            disable: true
+
+    glossary-scheduler:
+        <<: *modul
+        user: www-data
+        depends_on:
+            glossary:
+                condition: service_healthy
+        environment:
+            <<: *umgebung
+            GLOSSARY_ROLE: scheduler
+        command: php artisan schedule:work
+        healthcheck:
+            disable: true
+
+networks:
+    glossary:

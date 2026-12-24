@@ -1,0 +1,8 @@
+{
+	admin off
+	auto_https off
+	# Der vorgelagerte Proxy steht im eigenen Netz; nur ihm glauben die Module «X-Forwarded-Proto: https»
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
