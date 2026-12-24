@@ -1,5 +1,6 @@
 # EduKSX-Glossary in der Suite: Web, Warteschlange und geplante Aufgaben aus demselben Image (Plattform §6)
 x-umgebung: &umgebung
+    APP_NAME: EduKSX-Glossary
     APP_URL: ${EDUKSX_APP_SCHEMA:?}glossary.${EDUKSX_DOMAIN}${EDUKSX_APP_PORT:-}
     # Ohne HTTPS (nur Testanwendung auf dem eigenen Rechner) nähme der Browser das Cookie sonst nicht an
     SESSION_SECURE_COOKIE: ${EDUKSX_COOKIE_SICHER:?}

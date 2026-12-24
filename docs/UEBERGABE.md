@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Suite
 
-Stand: **24.12.2026** – Prototyp des Bundles in PR #18; noch kein Release; Meilenstein «2026.11.0 – Probe».
+Stand: **24.12.2026** – Prototyp des Bundles auf `main` (PR #18); noch kein Release; Meilenstein «2026.11.0 – Probe».
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -27,7 +27,8 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
 - `probe.yml` nicht umbenennen: Der Dateiname steht in der Signatur, die Installationen prüfen.
 - In `paket/eduksx` gibt es keine lokalen Variablen (POSIX): Hilfsfunktionen brauchen eigene Namen, nie `$m`.
 - Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt (24.12.2026). Offen ist
-  der erste Lauf des Workflows «Einstellungen anwenden», er geht erst nach dem Merge von PR #18.
+  der erste Lauf des Workflows «Einstellungen anwenden», er brach am 24.12.2026 mit 403 ab: Dem Token
+  fehlt eine Berechtigung.
 - GitHub schliesst verknüpfte Issues beim Merge: In PRs nur «Refs #n» schreiben, wenn ein Issue bis zum Test offen bleiben soll.
 - Schutzbedarf «vertraulich», Repo aber öffentlich: nur Code, nur erfundene Testdaten.
 
