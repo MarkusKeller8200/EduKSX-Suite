@@ -16,3 +16,4 @@ Deine Antwort fehlt noch, der Prototyp läuft mit der Annahme.
 | F9 | Soll am Release auch ein Paket mit allen Images für Server ohne Internet hängen? | nein, selbst baubar | grosse Datei und längere Läufe | Offen |
 | F10 | Ist der Ordner `versionen/` statt eines festen Compose-Ordners in Ordnung? | ja (Konzept S5) | Anpassung in EduKSX-Architektur §4.1 nachführen | Offen |
 | F11 | Braucht es arm64? | nein, die Module gibt es nur für amd64 | alle Module müssten arm64 bauen | Offen |
+| F12 | Sollen alle Module im Bundle auf dem gleichen Stand von EduKSX-Core sein? Glossary 0.23.0 enthält 0.9.0, die Registry 0.12.0-beta.12. | nein, jedes Modul bringt seinen eigenen mit | erst mit Glossary 0.24.0 veröffentlichen | Offen |

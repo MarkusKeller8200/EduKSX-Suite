@@ -80,8 +80,8 @@ Eine neue Version eines Moduls braucht nur den neuen `tag` und Schritt 4.
 
 | Modul | Im Bundle | Grund | Status |
 |---|---|---|---|
-| Glossary 0.23.0 | ja | signiertes Image | Im Test |
-| Registry (Stand 23.12.2026) | ja | signiertes Image, noch ohne Versionsnummer | Im Test |
+| Glossary 0.23.0 | ja | signiertes Image, enthält EduKSX-Core 0.9.0 | Im Test |
+| Registry (Stand 23.12.2026) | ja | signiertes Image, noch ohne Versionsnummer, enthält EduKSX-Core 0.12.0-beta.12 | Im Test |
 | Codex | nein | noch kein Image veröffentlicht (#19) | Offen |
 | Connectors | nein | eigener Aufbau in Python, Betriebsart im Bundle nicht entschieden | Offen |
 | Intranet | nein | privates Repository, noch kein EduKSX-Image | Offen |
