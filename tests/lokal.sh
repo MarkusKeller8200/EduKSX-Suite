@@ -15,6 +15,7 @@ pruefen() { # text teil was
 sh lokal-testen.sh
 pruefen "$(seite '' /)" "<title>EduKSX</title>" "Startseite"
 for m in glossary registry; do
+    if seite "$m" / -L | grep -q "<title[^>]*>Laravel"; then echo "✗ $m: Name der Anwendung fehlt"; exit 1; fi
     # Ohne HTTPS: Weiterleitungen bleiben auf http mit Port, das Sitzungs-Cookie kommt ohne «Secure»
     kopf="$(seite "$m" / -L -o /dev/null -D - -w 'Ziel %{http_code} %{url_effective}')"
     pruefen "$kopf" "Ziel 200 http://$m.eduksx.localhost:8480/" "$m antwortet"

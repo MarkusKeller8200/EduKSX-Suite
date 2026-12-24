@@ -1,6 +1,8 @@
 # EduKSX-Registry in der Suite: Web, Warteschlange und geplante Aufgaben aus demselben Image (Plattform §6)
 # Werte wie docker/schule.env.example der Registry: keine Anbindung nach aussen, bis die Schule sie einrichtet
 x-umgebung: &umgebung
+    # Erscheint als Seitentitel und Absender; ohne Angabe nennt sich das Modul «Laravel»
+    APP_NAME: EduKSX-Registry
     APP_URL: ${EDUKSX_APP_SCHEMA:?}registry.${EDUKSX_DOMAIN}${EDUKSX_APP_PORT:-}
     # Ohne HTTPS (nur Testanwendung auf dem eigenen Rechner) nähme der Browser das Cookie sonst nicht an
     SESSION_SECURE_COOKIE: ${EDUKSX_COOKIE_SICHER:?}
