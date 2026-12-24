@@ -16,6 +16,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - Startseite mit allen Modulen und Seite «System» aus den Bausteinen von EduKSX-UI, dazu eine Wartungsseite (#16).
 - `eduksx admin` schreibt das Einmalpasswort des ersten Kontos in eine Datei, die nur root lesen darf (#23).
 - Testanwendung auf dem eigenen Rechner: `lokal-testen.bat` bzw. `lokal-testen.sh`, braucht nur Docker (#24).
+- VM-Vorlage für VMware, Hyper-V und Proxmox: Beim ersten Start richtet die Schule die Suite im Browser ein (#6).
+- PostgreSQL beim Installieren zur Wahl, je Modul mit eigener Datenbank und eigenem Benutzer (#20).
+- E-Mail an die verantwortliche Person, wenn Sicherung, Test oder Update fehlschlägt; `eduksx mail-test` (#21).
+- Das Löschregister wird wenige Minuten nach jeder Löschung gesichert. Ohne passendes Register lehnt die Suite eine Wiederherstellung
+  ab (#22).
+- Notfallwege `eduksx notfall` und Protokollpaket für den Support (#10).
 - Workflow `probe`: baut, installiert und prüft das Paket mit Attrappen und mit den echten Modulen (#7).
 - Konzept, Anleitung und gesammelte Fragen (#8, #14).
 - Blueprint 0.16.0 (#17).

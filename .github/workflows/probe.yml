@@ -52,13 +52,14 @@ jobs:
           if-no-files-found: error
 
   attrappen:
-    name: attrappen (${{ matrix.teil }})
+    name: attrappen (${{ matrix.teil }}, ${{ matrix.datenbank }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         teil: [betrieb, update]
+        datenbank: [sqlite, postgres]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,7 +68,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix oberflaeche && npm run build --prefix oberflaeche
-      - run: sudo sh tests/probe.sh ${{ matrix.teil }}
+      - run: sudo PROBE_DATENBANK=${{ matrix.datenbank }} sh tests/probe.sh ${{ matrix.teil }}
 
   lokal:
     name: Testanwendung auf dem eigenen Rechner
@@ -80,9 +81,14 @@ jobs:
       - run: sh tests/lokal.sh
 
   echt:
+    name: echt (${{ matrix.datenbank }})
     needs: paket
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        datenbank: [sqlite, postgres]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,4 +100,5 @@ jobs:
       - name: Paket mit den echten Modulen installieren und durchspielen
         env:
           PROBE_SIGNATUR: ${{ github.event_name == 'push' && '1' || '' }}
-        run: sudo --preserve-env=PROBE_SIGNATUR sh tests/probe.sh echt "$(ls dist/*.tar.gz)"
+          PROBE_DATENBANK: ${{ matrix.datenbank }}
+        run: sudo --preserve-env=PROBE_SIGNATUR,PROBE_DATENBANK sh tests/probe.sh echt "$(ls dist/*.tar.gz)"

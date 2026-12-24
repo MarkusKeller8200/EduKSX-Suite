@@ -1,0 +1,10 @@
+[Unit]
+Description=Vergrösserte Platte nutzen, fehlende Schlüssel für SSH erzeugen
+Before=docker.service ssh.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/eduksx-vorbereiten
+
+[Install]
+WantedBy=multi-user.target

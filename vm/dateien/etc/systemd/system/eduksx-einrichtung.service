@@ -1,0 +1,14 @@
+[Unit]
+Description=EduKSX-Suite beim ersten Start im Browser einrichten
+Wants=network-online.target
+After=network-online.target docker.service eduksx-vorbereiten.service
+ConditionPathExists=!/var/lib/eduksx-einrichtung/fertig
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 /opt/eduksx-vorlage/einrichtung.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

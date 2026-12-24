@@ -1,0 +1,3 @@
+// Sicherheitsupdates von Ubuntu kommen von selbst; falls nötig startet der Server nach Sicherung und Update der Suite neu
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";

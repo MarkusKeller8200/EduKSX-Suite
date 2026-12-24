@@ -132,6 +132,9 @@ TLS="$(frage EDUKSX_TLS 'Zertifikat: auto (aus dem Internet erreichbar), intern 
 SICHERUNG="$(frage EDUKSX_SICHERUNG 'Ziel der Sicherung (Ordner, eingebundenes NAS oder s3:https://…)' "$ORDNER/sicherung" \
     '/[A-Za-z0-9._/-]+|s3:https://[^ ]+' 'ganzer Pfad ohne Leerzeichen oder s3:https://…')"
 
+DATENBANK="$(frage EDUKSX_DATENBANK 'Datenbank: sqlite (eine Schule) oder postgres (Schulgemeinde, besonders schützenswerte Personendaten)' \
+    sqlite 'sqlite|postgres' 'sqlite oder postgres; lässt sich später nicht umstellen')"
+
 UPDATES="$(antwort EDUKSX_UPDATES)"
 UPDATES="${UPDATES:-korrekturen}"
 
@@ -167,6 +170,8 @@ EDUKSX_ADMIN_EMAIL=$EMAIL
 EDUKSX_MODULE=$MODULE
 # auto, intern, eigen oder proxy
 EDUKSX_TLS=$TLS
+# sqlite oder postgres; nach der Installation nicht mehr ändern
+EDUKSX_DATENBANK=$DATENBANK
 EDUKSX_SICHERUNG=$SICHERUNG
 EDUKSX_SICHERUNG_STUNDE=02
 EDUKSX_SICHERUNG_TAGE=30

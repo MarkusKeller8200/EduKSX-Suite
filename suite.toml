@@ -2,7 +2,7 @@
 #
 # Neues Modul aufnehmen (docs/KONZEPT-SUITE.md §4.2):
 #   1. hier einen Abschnitt [[modul]] ergänzen
-#   2. paket/module/<schluessel>.yaml anlegen (Compose-Baustein)
+#   2. paket/module/<schluessel>.yaml und paket/module/postgres/<schluessel>.yaml anlegen (Compose-Bausteine)
 #   3. in paket/eduksx beim Befehl «admin» eintragen, wie das erste Konto entsteht (das Icon kommt aus EduKSX-UI)
 #   4. python3 werkzeuge/sperren.py   → schreibt den Digest nach suite.lock.json
 #   5. sh tests/pruefen.sh
@@ -35,6 +35,11 @@ geheimnisse = ["app_key", "erasure_key", "special_needs_key", "special_details_k
 schluessel = "caddy"
 image = "docker.io/library/caddy"
 tag = "2-alpine"
+
+[[dienst]]
+schluessel = "postgres"
+image = "docker.io/library/postgres"
+tag = "18"
 
 [[dienst]]
 schluessel = "restic"

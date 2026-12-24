@@ -81,7 +81,8 @@ def zusammenstellen(ziel: Path, version: str, k: dict, referenzen: dict[str, str
     (ziel / "suite.env").write_text(suite_env(version, referenzen), encoding="utf-8")
     (ziel / "module.liste").write_text(module_liste(k), encoding="utf-8")
     installer(ziel / "install.sh", version, referenzen["cosign"])
-    fehlend = [m["schluessel"] for m in k["modul"] if not (ziel / "module" / f"{m['schluessel']}.yaml").is_file()]
+    fehlend = [m["schluessel"] for m in k["modul"]
+               if not all((ziel / "module" / o / f"{m['schluessel']}.yaml").is_file() for o in ("", "postgres"))]
     if fehlend:
         raise katalog.KatalogFehler(f"Compose-Baustein fehlt: {', '.join(fehlend)}")
 

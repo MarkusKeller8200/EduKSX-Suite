@@ -1,11 +1,12 @@
 <?php
 
 /** Befehle der Attrappe, soweit die Suite oder die Probe sie aufruft. */
-$db = new PDO('sqlite:'.getenv('DB_DATABASE'));
+require __DIR__.'/db.php';
+$db = db();
 $register = getenv('EDUKSX_ERASURE_PATH').'/register.txt';
 switch ($argv[1].' '.($argv[2] ?? '')) {
     case 'migrieren ':
-        $db->exec('create table if not exists personen (id integer primary key, name text)');
+        $db->exec('create table if not exists personen ('.(getenv('DB_CONNECTION') === 'pgsql' ? 'id serial primary key' : 'id integer primary key autoincrement').', name text)');
         $db->exec('create table if not exists sessions (id text)');
         // Eine kaputte Version verändert die Daten, bevor sie ausfällt
         if (getenv('KAPUTT')) {
@@ -15,6 +16,8 @@ switch ($argv[1].' '.($argv[2] ?? '')) {
     case 'eduksx:loeschregister --einrichten':
         touch($register);
         break;
+    case 'eduksx:loeschregister --pruefen':
+        exit(is_file($register) ? 0 : 1);
     case 'eduksx:loeschregister --anwenden':
         foreach (file($register, FILE_IGNORE_NEW_LINES) as $id) {
             $db->exec('delete from personen where id = '.(int) $id);

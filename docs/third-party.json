@@ -28,6 +28,22 @@
       "url": "https://github.com/caddyserver/caddy"
     },
     {
+      "id": "postgres",
+      "group": "laufzeit",
+      "name": "PostgreSQL",
+      "use": "Datenbank der Module, zur Wahl beim Installieren (Image)",
+      "license": "PostgreSQL",
+      "url": "https://github.com/postgres/postgres"
+    },
+    {
+      "id": "ubuntu",
+      "group": "laufzeit",
+      "name": "Ubuntu Server LTS",
+      "use": "Betriebssystem der VM-Vorlage, mit Docker aus Ubuntu",
+      "license": "Verschiedene (je Paket)",
+      "url": "https://ubuntu.com/legal/intellectual-property-policy"
+    },
+    {
       "id": "restic",
       "group": "laufzeit",
       "name": "restic",
@@ -106,6 +122,30 @@
       "use": "Typprüfung der Startseite",
       "license": "Apache-2.0",
       "url": "https://github.com/microsoft/TypeScript"
+    },
+    {
+      "id": "packer",
+      "group": "entwicklung",
+      "name": "Packer",
+      "use": "VM-Vorlage bauen (nicht ausgeliefert)",
+      "license": "BUSL-1.1",
+      "url": "https://github.com/hashicorp/packer"
+    },
+    {
+      "id": "packer-qemu",
+      "group": "entwicklung",
+      "name": "Packer-Plugin für QEMU",
+      "use": "VM-Vorlage bauen",
+      "license": "MPL-2.0",
+      "url": "https://github.com/hashicorp/packer-plugin-qemu"
+    },
+    {
+      "id": "qemu",
+      "group": "entwicklung",
+      "name": "QEMU",
+      "use": "VM-Vorlage bauen, umwandeln und testen",
+      "license": "GPL-2.0-only",
+      "url": "https://github.com/qemu/qemu"
     }
   ]
 }

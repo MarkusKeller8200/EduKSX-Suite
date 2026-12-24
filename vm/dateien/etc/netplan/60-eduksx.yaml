@@ -1,0 +1,9 @@
+# Adresse vom DHCP-Server des Schulnetzes. Feste Adresse: docs/SELBST-HOSTEN.md
+network:
+  version: 2
+  ethernets:
+    netz:
+      match:
+        name: "e*"
+      dhcp4: true
+      dhcp-identifier: mac

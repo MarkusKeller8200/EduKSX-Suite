@@ -47,7 +47,7 @@ Startseite · Glossary · Registry · Sicherung · Updates
 | S5 | Ablage der Versionen | jede Version in `versionen/<Version>/`; ein Update schaltet um, der Rücksprung schaltet zurück. Verfeinert Selbst-Hosting §4.1 | EMPFOHLEN | Im Test |
 | S6 | Zugriff auf Docker | nur der Container «dienst», nie ein Modul und nie eine Webseite. Er nimmt keine Anfragen aus dem Netz entgegen | EMPFOHLEN | Im Test |
 | S7 | Echtheit | Paket und Modul-Images sind mit cosign signiert; Installer und Update lehnen alles andere ab | EMPFOHLEN | Im Test |
-| S8 | Datenbank | SQLite je Modul; PostgreSQL später zur Wahl (#20) | BESCHLOSSEN (SH-E4) | Im Test, PostgreSQL offen |
+| S8 | Datenbank | SQLite je Modul, PostgreSQL beim Installieren zur Wahl | BESCHLOSSEN (SH-E4) | Im Test |
 | S9 | Updates | Korrekturen automatisch, alles andere auf Befehl | BESCHLOSSEN (SH-E5) | Im Test |
 | S10 | Sicherung | täglich und vor jedem Update, monatlicher Test | BESCHLOSSEN (SH-E6) | Im Test |
 | S11 | Anmeldung | je Modul ein eigenes Konto, wie SH-E1 | BESCHLOSSEN (SH-E1) | Im Test |
@@ -55,6 +55,13 @@ Startseite · Glossary · Registry · Sicherung · Updates
 | S13 | Core | Die Suite enthält keinen eigenen PHP-Code der Module. EduKSX-Core steckt in jedem Modul-Image; die Suite nutzt davon `/health` und das Löschregister | EMPFOHLEN | Im Test |
 | S14 | Erstes Konto | Einmalpasswort in einer Datei je Modul, nur für root lesbar, nicht in der Sicherung | EMPFOHLEN | Im Test |
 | S15 | Testanwendung | gleiches Paket und gleicher Installer auf dem eigenen Rechner, ohne HTTPS, nur auf `127.0.0.1` | EMPFOHLEN | Im Test |
+| S16 | Trennung in PostgreSQL | ein Server, je Modul eine eigene Datenbank und ein eigener Benutzer. **Abweichung von SH-E4** («ein Schema je Modul»): Die Registry erwartet das Schema `public`, und eigene Datenbanken trennen strenger | EMPFOHLEN, in EduKSX-Architektur nachzuführen | Im Test |
+| S17 | Löschregister | nach jeder Löschung innert weniger Minuten gesichert; jedes Register hat eine Kennung, ohne passendes Register keine Wiederherstellung | BESCHLOSSEN (Selbst-Hosting §4.3a) | Im Test |
+| S18 | Meldung bei Fehlern | E-Mail an die verantwortliche Person, höchstens eine je Vorgang und Tag, ohne Personendaten | EMPFOHLEN | Im Test |
+| S19 | Notfallwege | N1 bis N4 und N6 als Befehl `eduksx notfall`; der bisherige Stand bleibt beiseite liegen | BESCHLOSSEN (Architektur, KONZEPT-NOTFALL) | Im Test |
+| S20 | VM-Vorlage | Ubuntu 24.04 LTS mit Docker aus Ubuntu und dem Paket, ohne Images der Module (kleiner, Digest gilt trotzdem) | BESCHLOSSEN (SH-E11), Ausführung EMPFOHLEN | Im Test |
+| S21 | Erster Start der VM | Einrichtung im Browser auf Port 8443, nur mit dem Code von der Konsole; danach für immer ausgeschaltet. SSH ist aus, ein festes Passwort gibt es nie | EMPFOHLEN | Im Test |
+| S22 | Bau der VM | eigener Workflow `vm` statt «installer» des Blueprints, weil dieser auf Desktop-Programme ausgelegt ist | EMPFOHLEN | Im Test |
 
 ## 4. Module
 
@@ -70,7 +77,7 @@ Ein Modul passt ins Bundle, wenn sein Image diese Punkte erfüllt. Glossary und 
 ### 4.2 Neues Modul aufnehmen
 
 1. Abschnitt `[[modul]]` in `suite.toml` ergänzen.
-2. `paket/module/<schluessel>.yaml` nach dem Muster von Glossary anlegen, das Logo kommt aus EduKSX-UI.
+2. `paket/module/<schluessel>.yaml` und `paket/module/postgres/<schluessel>.yaml` nach dem Muster von Glossary anlegen, das Logo kommt aus EduKSX-UI.
 3. In `paket/eduksx` beim Befehl `admin` eintragen, wie das erste Konto entsteht.
 4. `python3 werkzeuge/sperren.py`, danach `sh tests/pruefen.sh`. Der Workflow `probe` installiert das Modul mit.
 
@@ -96,10 +103,16 @@ freigegeben ist. So wird nie etwas ausgeliefert, das nicht vorher installiert un
 
 | Teil der Probe | Was er zeigt | Module |
 |---|---|---|
-| `betrieb` | Installation, Adressen, Modul dazuschalten, Sicherung, neuer Server | Attrappen |
+| `betrieb` | Installation, Adressen, Modul dazuschalten, Sicherung, Löschregister, neuer Server, Notfallwege, E-Mail | Attrappen |
 | `update` | abgelehnte Pakete, Update aus dem Dienst, Rücksprung bei kaputter Version | Attrappen |
 | `echt` | Installation, Anmeldeseiten, Version des Core, erste Konten, Sicherung und Wiederherstellung | Glossary und Registry |
 | `lokal` | Testanwendung starten, Anmeldung ohne HTTPS, zweiter Start | Glossary und Registry |
+
+`betrieb`, `update` und `echt` laufen je einmal mit SQLite und mit PostgreSQL.
+
+Der Workflow `vm` baut die VM-Vorlage mit Packer, wandelt sie in qcow2, VHDX und OVA um, startet sie und geht den Weg einer Schule: Code
+von der Konsole, Einrichtung mit den echten Modulen, Anmeldung an der Konsole, Neustart. Am Release hängen alle drei Formate mit
+Prüfsumme. Den Import in VMware, Hyper-V und Proxmox kann nur eine Person mit diesen Systemen prüfen (ZU PRÜFEN).
 
 Attrappen sind nötig, weil sich eine kaputte Version mit echten Modulen nicht herstellen lässt. Das Update zwischen zwei echten
 Versionen lässt sich erst prüfen, wenn es zwei Versionen der Suite gibt (ZU PRÜFEN).
@@ -111,7 +124,8 @@ Versionen lässt sich erst prüfen, wenn es zwei Versionen der Suite gibt (ZU PR
   Schlüssel der Sicherung selbst nicht.
 - Das Löschregister hat eine eigene Ablage. Nach jeder Wiederherstellung löscht die Suite bereits gelöschte Personen erneut.
 - Die Startseite kennt nur die Liste der Module. Die Seite «System» ist mit Passwort geschützt und enthält keine Personendaten.
-- Die Suite meldet nichts nach aussen. Sie ruft GitHub (Updates), die Registrys der Images und die Prüfstelle der Signaturen auf.
+- Meldungen per E-Mail nennen Vorgang und Fehler, nie Personendaten. Passwörter für den Versand gehen nur verschlüsselt über das Netz.
+- Sonst meldet die Suite nichts nach aussen. Sie ruft GitHub (Updates), die Registrys der Images und die Prüfstelle der Signaturen auf.
 
 Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([DATENSCHUTZ.md](DATENSCHUTZ.md), #28, OFFEN).
 
@@ -119,14 +133,13 @@ Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([D
 
 | Punkt | Issue | Status |
 |---|---|---|
-| VM-Vorlage | #6 | Offen |
-| Freiwillige Meldung an den Leitstand (SH-E8), Abgleich mit Architektur 0.4.0, Notfallwege N1 bis N6 | #10 | Offen |
-| Codex | #19 | Offen |
-| PostgreSQL | #20 | Offen |
+| Import der VM-Vorlage in VMware, Hyper-V und Proxmox | #6 | Offen, braucht diese Systeme |
+| Freiwillige Meldung an den Leitstand (SH-E8) | #10 | Offen, es gibt noch keinen Leitstand |
+| Protokollpaket: Schlüssel des Supports fehlt noch ([FRAGEN.md](FRAGEN.md) F14) | #10 | Offen |
+| Codex | #19 | Offen, noch kein Image |
 | Modulwechsel im Kopf von Glossary und Registry (EduKSX-Core #522) | #25 | Offen |
 | Links zu Datenschutz und Impressum in der Fusszeile, die EduKSX-UI verlangt: erscheinen erst, wenn die Schule sie in der `.env` setzt | – | Offen |
-| Meldung per E-Mail bei Fehlern | #21 | Offen |
-| Löschregister sofort sichern statt täglich (Abweichung von Selbst-Hosting §4.3a) | #22 | Offen |
+| Umstellen von SQLite auf PostgreSQL bei einer bestehenden Installation | – | Offen, nicht vorgesehen |
 
 ## 8. Issues
 
@@ -136,10 +149,15 @@ Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([D
 | #3 | Installer | Im Test |
 | #4 | Update-Dienst | Im Test |
 | #5 | Sicherung und Wiederherstellung | Im Test |
+| #6 | VM-Vorlage | In Arbeit |
 | #7 | Probe in der CI | Im Test |
 | #8 | Anleitung [SELBST-HOSTEN.md](SELBST-HOSTEN.md) | Im Test |
+| #10 | Notfallwege, Protokollpaket, Abgleich mit Architektur 0.4.0 | In Arbeit |
 | #15 | Ein Build | Im Test |
 | #16 | Startseite und «System» | Im Test |
+| #20 | PostgreSQL | In Arbeit |
+| #21 | Meldung per E-Mail | In Arbeit |
+| #22 | Löschregister sofort sichern | In Arbeit |
 | #23 | Einmalpasswort-Datei | Im Test |
 | #24 | Testanwendung auf dem eigenen Rechner | Im Test |
 
@@ -147,3 +165,4 @@ Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([D
 
 - 2026-12-24: Konzept angelegt und als Prototyp umgesetzt.
 - 2026-12-24: nach der Prüfung durch Projektverantwortliche:r S12 bis S15 ergänzt; Oberfläche neu mit EduKSX-UI.
+- 2026-12-24: S16 bis S22 ergänzt: PostgreSQL, Löschregister, E-Mail, Notfallwege, VM-Vorlage (PR #30).

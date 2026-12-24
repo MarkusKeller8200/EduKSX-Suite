@@ -1,0 +1,26 @@
+# PostgreSQL statt SQLite (EDUKSX_DATENBANK=postgres): ein Container, je Modul eine eigene Datenbank mit eigenem Benutzer.
+# Kein Port nach aussen; «eduksx» legt Benutzer und Datenbanken an (datenbank.sh).
+services:
+    postgres:
+        image: ${POSTGRES_IMAGE:?}
+        restart: unless-stopped
+        # Fehlermeldungen ohne DETAIL-Zeile: sonst stünden Feldwerte im Protokoll
+        command: ['postgres', '-c', 'log_error_verbosity=terse']
+        logging:
+            driver: json-file
+            options:
+                max-size: 10m
+                max-file: '3'
+        environment:
+            POSTGRES_USER: eduksx
+            POSTGRES_DB: postgres
+            POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+        volumes:
+            - ${EDUKSX_DIR:?}/data/postgres:/var/lib/postgresql
+            - ${EDUKSX_DIR}/secrets/postgres_password:/run/secrets/postgres_password:ro
+        shm_size: 128mb
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'eduksx', '-d', 'postgres']
+            interval: 5s
+            timeout: 5s
+            retries: 24
