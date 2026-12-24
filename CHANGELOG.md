@@ -13,7 +13,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - Befehl `eduksx`: Module dazuschalten, sichern, wiederherstellen, aktualisieren, Wiederherstellungsblatt (#4, #5).
 - Sicherung täglich und vor jedem Update mit restic, monatlicher Wiederherstellungstest, eigenes Löschregister (#5).
 - Updates: Korrekturen automatisch, bei einem Fehler zurück auf die vorherige Version und ihre Daten (#4).
-- Startseite mit allen Modulen, Seite «System» und Wartungsseite (#16).
+- Startseite mit allen Modulen und Seite «System» aus den Bausteinen von EduKSX-UI, dazu eine Wartungsseite (#16).
+- `eduksx admin` schreibt das Einmalpasswort des ersten Kontos in eine Datei, die nur root lesen darf (#23).
+- Testanwendung auf dem eigenen Rechner: `lokal-testen.bat` bzw. `lokal-testen.sh`, braucht nur Docker (#24).
 - Workflow `probe`: baut, installiert und prüft das Paket mit Attrappen und mit den echten Modulen (#7).
 - Konzept, Anleitung und gesammelte Fragen (#8, #14).
 - Blueprint 0.16.0 (#17).

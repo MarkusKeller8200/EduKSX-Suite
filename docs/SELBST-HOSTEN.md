@@ -5,6 +5,18 @@ Alle EduKSX-Module auf einem eigenen Server, installiert mit einem Befehl. Docke
 > **Stand: Prototyp.** Es gibt noch kein Release. Bitte nur mit erfundenen Daten ausprobieren, bis Version 2026.11.0
 > freigegeben und der Datenschutz geklärt ist ([DATENSCHUTZ.md](https://github.com/MarkusKeller8200/EduKSX-Suite/blob/main/docs/DATENSCHUTZ.md)).
 
+## Zuerst auf dem eigenen Rechner ausprobieren
+
+Dafür genügt [Docker Desktop](https://www.docker.com/products/docker-desktop/). Repository herunterladen, dann unter Windows
+`lokal-testen.bat` doppelklicken, unter macOS und Linux `sh lokal-testen.sh` starten. Der erste Start dauert einige Minuten.
+
+- Adresse: <http://eduksx.localhost:8480>, nur auf diesem Rechner erreichbar (Chrome, Edge oder Firefox)
+- Zugangsdaten: `einmalpasswort.txt` im gleichen Ordner; die Datei kommt nie ins Repository
+- Anhalten: `lokal-testen.bat stop`; die Daten bleiben
+- Alles entfernen: anhalten, dann `docker compose -p eduksx-lokal down` und `docker volume rm eduksx-lokal`
+
+Ohne HTTPS und ohne Sicherung ausserhalb des Rechners: nur mit erfundenen Daten.
+
 ## 1. Was du brauchst
 
 - Einen Linux-Server oder eine virtuelle Maschine (Ubuntu LTS oder Debian, amd64) mit 2 Prozessorkernen, 4 GB
@@ -41,8 +53,13 @@ erzeugt alle Schlüssel auf dem Server und startet die Module. Danach:
 
 1. `sudo eduksx blatt` zeigt das Wiederherstellungsblatt. Ausdrucken und sicher ablegen: **Ohne den Schlüssel darauf lässt
    sich keine Sicherung zurückspielen.**
-2. `sudo eduksx admin glossary` und `sudo eduksx admin registry` legen das erste Konto je Modul an.
+2. `sudo eduksx admin glossary` und `sudo eduksx admin registry` legen das erste Konto je Modul an. Das
+   Einmalpasswort steht danach in `/opt/eduksx/einmalpasswort-<modul>.txt`, nur für root lesbar. Anmelden, Passwort ändern,
+   Datei löschen.
 3. In `/opt/eduksx/einstellungen/alle.env` den E-Mail-Versand eintragen, danach `sudo eduksx start`.
+
+Für die Fusszeile der Startseite lassen sich in der `.env` die Links zu Datenschutz und Impressum der Schule setzen:
+`EDUKSX_DATENSCHUTZ_URL` und `EDUKSX_RECHTLICHES_URL`, danach `sudo eduksx start`.
 
 Ohne Rückfragen geht es mit einer Antwortdatei:
 

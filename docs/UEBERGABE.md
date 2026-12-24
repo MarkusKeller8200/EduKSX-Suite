@@ -13,14 +13,17 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
 
 | Issue | Status | Inhalt |
 |---|---|---|
-| #2, #3, #4, #5, #7, #8, #14, #15, #16, #17 | Im Test | Prototyp, Konzept, Blueprint 0.16.0 (PR #18) |
+| #2, #3, #4, #5, #7, #8, #14, #15, #16, #17, #23, #24 | Im Test | Prototyp, Konzept, Blueprint 0.16.0 (PR #18) |
 | #6 | Offen (`triage`) | VM-Vorlage; der Release-Weg ist geklärt (Workflow `probe` liefert das Paket) |
 | #10 | Offen (`triage`) | Abgleich mit Architektur 0.4.0, Notfallwege, Meldung an den Leitstand |
-| #19, #20, #21, #22 | Offen (`triage`) | Codex, PostgreSQL, E-Mail bei Fehlern, Löschregister sofort sichern |
+| #19, #20, #21, #22, #25 | Offen (`triage`) | Codex, PostgreSQL, E-Mail bei Fehlern, Löschregister sofort sichern, Modulwechsel in den Modulen (braucht EduKSX-Core #522) |
 
 **Hinweise für die Arbeit**
 - Images der Module liegen auf ghcr.io. In der Claude-Umgebung ist `pkg-containers.githubusercontent.com` gesperrt: `probe.sh echt`
   läuft darum nur auf GitHub, `betrieb` und `update` auch lokal.
+- `bauen.py` verlangt eine aktuelle `oberflaeche/dist`: `npm --prefix oberflaeche ci && npm --prefix oberflaeche run build`.
+- Dependabot findet `oberflaeche/package.json` noch nicht (my-github-blueprint #241): `@eduksx/ui` und die übrigen Pakete von Hand
+  heben. Bekannte Lücken meldet der Workflow `abhaengigkeiten-pruefen`.
 - `probe.yml` nicht umbenennen: Der Dateiname steht in der Signatur, die Installationen prüfen.
 - In `paket/eduksx` gibt es keine lokalen Variablen (POSIX): Hilfsfunktionen brauchen eigene Namen, nie `$m`.
 - Einstellungen auf GitHub: Secret `BLUEPRINT_ADMIN_TOKEN` und die Liste «Von Hand» des Blueprints sind erledigt (24.12.2026). Offen ist
@@ -40,6 +43,7 @@ Grundlage bleibt EduKSX-Architektur `docs/KONZEPT-SELBSTHOSTING.md` (eingefroren
 
 - Auftrag: Module zu einem Bundle zusammenführen, Konzept und Prototyp selbständig, Fragen sammeln.
 - Blueprint 0.16.0, Konzept, Paket, Installer, Sicherung, Update, Startseite, Workflow `probe`; Issues #14 bis #17 und #19 bis #22.
+- Prüfauftrag: Oberfläche neu mit EduKSX-UI, Einmalpasswort-Datei (#23), Testanwendung auf dem eigenen Rechner (#24), #25.
 
 ### Sitzung 14.11.2026 (00:03–00:30) – Projektstart
 

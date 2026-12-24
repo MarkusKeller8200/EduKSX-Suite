@@ -14,9 +14,16 @@ erfundenen Daten ausprobieren.
 | [Konzept](docs/KONZEPT-SUITE.md) | was «ein Bundle» heisst, Module, Entscheide, Grenzen |
 | [Fragen](docs/FRAGEN.md) | selbst getroffene Annahmen, die noch bestätigt werden |
 
+## Ausprobieren
+
+Mit Docker Desktop: `lokal-testen.bat` doppelklicken (macOS und Linux: `sh lokal-testen.sh`), danach
+<http://eduksx.localhost:8480> öffnen. Die Zugangsdaten stehen in `einmalpasswort.txt`
+([Anleitung](docs/SELBST-HOSTEN.md#zuerst-auf-dem-eigenen-rechner-ausprobieren)).
+
 ## Bauen und prüfen
 
 ```sh
+npm --prefix oberflaeche ci && npm --prefix oberflaeche run build   # Startseite
 python3 werkzeuge/bauen.py          # dist/eduksx-suite-<Version>.tar.gz und install.sh
 sh tests/pruefen.sh                 # schnelle Prüfungen
 sudo sh tests/probe.sh betrieb      # installieren, sichern, wiederherstellen (Docker nötig)

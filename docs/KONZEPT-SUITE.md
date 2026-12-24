@@ -51,6 +51,10 @@ Startseite · Glossary · Registry · Sicherung · Updates
 | S9 | Updates | Korrekturen automatisch, alles andere auf Befehl | BESCHLOSSEN (SH-E5) | Im Test |
 | S10 | Sicherung | täglich und vor jedem Update, monatlicher Test | BESCHLOSSEN (SH-E6) | Im Test |
 | S11 | Anmeldung | je Modul ein eigenes Konto, wie SH-E1 | BESCHLOSSEN (SH-E1) | Im Test |
+| S12 | Oberfläche | Startseite und «System» aus `@eduksx/ui` (`oberflaeche/`), nichts nachgebaut. Nur die Wartungsseite ist eigenes HTML: Sie erscheint unter der Adresse eines Moduls und darf nichts nachladen | EMPFOHLEN | Im Test |
+| S13 | Core | Die Suite enthält keinen eigenen PHP-Code der Module. EduKSX-Core steckt in jedem Modul-Image; die Suite nutzt davon `/health` und das Löschregister | EMPFOHLEN | Im Test |
+| S14 | Erstes Konto | Einmalpasswort in einer Datei je Modul, nur für root lesbar, nicht in der Sicherung | EMPFOHLEN | Im Test |
+| S15 | Testanwendung | gleiches Paket und gleicher Installer auf dem eigenen Rechner, ohne HTTPS, nur auf `127.0.0.1` | EMPFOHLEN | Im Test |
 
 ## 4. Module
 
@@ -66,7 +70,7 @@ Ein Modul passt ins Bundle, wenn sein Image diese Punkte erfüllt. Glossary und 
 ### 4.2 Neues Modul aufnehmen
 
 1. Abschnitt `[[modul]]` in `suite.toml` ergänzen.
-2. `paket/module/<schluessel>.yaml` nach dem Muster von Glossary anlegen, Logos aus EduKSX-UI nach `paket/startseite/icons/`.
+2. `paket/module/<schluessel>.yaml` nach dem Muster von Glossary anlegen, das Logo kommt aus EduKSX-UI.
 3. In `paket/eduksx` beim Befehl `admin` eintragen, wie das erste Konto entsteht.
 4. `python3 werkzeuge/sperren.py`, danach `sh tests/pruefen.sh`. Der Workflow `probe` installiert das Modul mit.
 
@@ -94,7 +98,8 @@ freigegeben ist. So wird nie etwas ausgeliefert, das nicht vorher installiert un
 |---|---|---|
 | `betrieb` | Installation, Adressen, Modul dazuschalten, Sicherung, neuer Server | Attrappen |
 | `update` | abgelehnte Pakete, Update aus dem Dienst, Rücksprung bei kaputter Version | Attrappen |
-| `echt` | Installation, Anmeldeseiten, Sicherung und Wiederherstellung | Glossary und Registry |
+| `echt` | Installation, Anmeldeseiten, Version des Core, erste Konten, Sicherung und Wiederherstellung | Glossary und Registry |
+| `lokal` | Testanwendung starten, Anmeldung ohne HTTPS, zweiter Start | Glossary und Registry |
 
 Attrappen sind nötig, weil sich eine kaputte Version mit echten Modulen nicht herstellen lässt. Das Update zwischen zwei echten
 Versionen lässt sich erst prüfen, wenn es zwei Versionen der Suite gibt (ZU PRÜFEN).
@@ -118,6 +123,8 @@ Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([D
 | Freiwillige Meldung an den Leitstand (SH-E8), Abgleich mit Architektur 0.4.0, Notfallwege N1 bis N6 | #10 | Offen |
 | Codex | #19 | Offen |
 | PostgreSQL | #20 | Offen |
+| Modulwechsel im Kopf von Glossary und Registry (EduKSX-Core #522) | #25 | Offen |
+| Links zu Datenschutz und Impressum in der Fusszeile, die EduKSX-UI verlangt: erscheinen erst, wenn die Schule sie in der `.env` setzt | – | Offen |
 | Meldung per E-Mail bei Fehlern | #21 | Offen |
 | Löschregister sofort sichern statt täglich (Abweichung von Selbst-Hosting §4.3a) | #22 | Offen |
 
@@ -133,7 +140,10 @@ Vor dem Betrieb mit echten Daten ist die Vorabkontrolle bzw. DSFA zu klären ([D
 | #8 | Anleitung [SELBST-HOSTEN.md](SELBST-HOSTEN.md) | Im Test |
 | #15 | Ein Build | Im Test |
 | #16 | Startseite und «System» | Im Test |
+| #23 | Einmalpasswort-Datei | Im Test |
+| #24 | Testanwendung auf dem eigenen Rechner | Im Test |
 
 ## 9. Verlauf
 
 - 2026-12-24: Konzept angelegt und als Prototyp umgesetzt.
+- 2026-12-24: nach der Prüfung durch Projektverantwortliche:r S12 bis S15 ergänzt; Oberfläche neu mit EduKSX-UI.
